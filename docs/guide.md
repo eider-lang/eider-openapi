@@ -2,10 +2,10 @@
 
 This guide builds a small REST service with an OpenAPI 3.1 description step by step, with
 eider-openapi (operations, validation, `/openapi.json`) on
-[eider-http](https://github.com/klxdev/eider-http) (HTTP/1.1 server and client, router,
+[eider-http](https://github.com/eider-lang/eider-http) (HTTP/1.1 server and client, router,
 middleware), on std's sockets, deadlines and thread pool. It was the second half of
 eider-lang's "Services" guide; the first half, a JSON-RPC service, is
-[eider-rpc](https://github.com/klxdev/eider-rpc)'s docs/guide.md.
+[eider-rpc](https://github.com/eider-lang/eider-rpc)'s docs/guide.md.
 
 [`examples/todo`](../examples/todo/todo.ei) goes further than this page: a CRUD REST service
 described by OpenAPI, with bearer tokens, CORS, request ids, an access log, Prometheus

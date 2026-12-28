@@ -1,8 +1,8 @@
 # eider-openapi
 
-OpenAPI 3.1 services for [Eider](https://github.com/klxdev/eider-lang), on
-[eider-http](https://github.com/klxdev/eider-http) and
-[eider-json](https://github.com/klxdev/eider-json). A route is registered together with its
+OpenAPI 3.1 services for [Eider](https://github.com/eider-lang/eider-lang), on
+[eider-http](https://github.com/eider-lang/eider-http) and
+[eider-json](https://github.com/eider-lang/eider-json). A route is registered together with its
 operation, and that one value drives the router pattern, the validation of parameters and
 JSON bodies against their schemas (a 400 problem+json listing every error, 413, 415, 401
 for `secured` operations), typed handlers (`decode / fn(T) -> Result[U, ApiError] /
@@ -49,7 +49,7 @@ sh scripts/test.sh      # build, then tests/*.ei and examples/*/tests/*.ei again
 EIDER_TOOLCHAIN=../eider-lang sh scripts/test.sh   # the same, against an eider-lang checkout
 ```
 
-The scripts use the toolchain [`eider`](https://github.com/klxdev/eider-lang/blob/main/docs/site/tooling/eider.md)
+The scripts use the toolchain [`eider`](https://github.com/eider-lang/eider-lang/blob/main/docs/site/tooling/eider.md)
 picks: `$EIDER_TOOLCHAIN` (an installed toolchain's directory, or an eider-lang checkout for
 unreleased work), else the installed release for `eider.toml`'s `eider = "0.11"` (what
 `eider toolchain show` prints here). Install `eider` and the latest toolchain with

@@ -1,7 +1,7 @@
 # OpenAPI services (eider-openapi)
 
 eider-openapi builds REST services with an OpenAPI 3.1 description on top of
-[eider-http](https://github.com/klxdev/eider-http) (its docs/services.md). Its rule is that a route is registered **together with its
+[eider-http](https://github.com/eider-lang/eider-http) (its docs/services.md). Its rule is that a route is registered **together with its
 operation**, and that one value drives everything that could otherwise drift apart:
 
 1. **Routing.** The operation's path template (`/todos/{id}`) becomes the router pattern
