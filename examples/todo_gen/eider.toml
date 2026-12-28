@@ -5,13 +5,13 @@ eider = "0.11"
 description = "The todo service rebuilt from its OpenAPI document by `eider-openapi gen` (api.ei is generated; tests/gen_test.ei serves it and calls it with the generated client)"
 
 [deps.http]
-git = "https://github.com/klxdev/eider-http.git"
-version = "0.11.0"
+git = "https://github.com/eider-lang/eider-http.git"
+version = "0.11.1"
 uses = ["clock", "fs", "io", "net", "threads"]
 
 [deps.openapi]
 path = "../.."
 
 [deps.json]
-git = "https://github.com/klxdev/eider-json.git"
-version = "0.11.0"
+git = "https://github.com/eider-lang/eider-json.git"
+version = "0.11.1"

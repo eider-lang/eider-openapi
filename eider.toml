@@ -1,6 +1,6 @@
 [package]
 name = "openapi"
-version = "0.11.0"
+version = "0.11.1"
 eider = "0.11"
 description = "OpenAPI 3.1 services on eider-http: operations registered with their routes, JSON Schema validation with problem+json errors, typed handlers, /openapi.json (docs/openapi.md)"
 
@@ -8,11 +8,11 @@ description = "OpenAPI 3.1 services on eider-http: operations registered with th
 # pure, but a grant is checked against everything the program loads of http (its server
 # included), so it grants what http's modules use (docs/openapi.md "Gaps")
 [deps.http]
-git = "https://github.com/klxdev/eider-http.git"
-version = "0.11.0"
+git = "https://github.com/eider-lang/eider-http.git"
+version = "0.11.1"
 uses = ["clock", "fs", "io", "net", "threads"]
 
 # rendering and parsing documents and bodies; pure
 [deps.json]
-git = "https://github.com/klxdev/eider-json.git"
-version = "0.11.0"
+git = "https://github.com/eider-lang/eider-json.git"
+version = "0.11.1"

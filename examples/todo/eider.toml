@@ -7,8 +7,8 @@ description = "An example REST service with an OpenAPI 3.1 description on eider-
 
 # the server and client, middleware (access log, timeouts): sockets, deadlines, worker threads
 [deps.http]
-git = "https://github.com/klxdev/eider-http.git"
-version = "0.11.0"
+git = "https://github.com/eider-lang/eider-http.git"
+version = "0.11.1"
 uses = ["clock", "fs", "io", "net", "threads"]
 
 # operations, validation and /openapi.json: this repository's package (an example isn't
@@ -18,5 +18,5 @@ path = "../.."
 
 # reading responses in the end-to-end test; pure
 [deps.json]
-git = "https://github.com/klxdev/eider-json.git"
-version = "0.11.0"
+git = "https://github.com/eider-lang/eider-json.git"
+version = "0.11.1"

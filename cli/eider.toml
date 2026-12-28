@@ -1,6 +1,6 @@
 [package]
 name = "eider_openapi"
-version = "0.11.0"
+version = "0.11.1"
 eider = "0.11"
 main = "main.ei"
 description = "eider-openapi: generate Eider types, server stubs and a client from an OpenAPI 3 document (../docs/openapi.md)"
@@ -11,10 +11,10 @@ description = "eider-openapi: generate Eider types, server stubs and a client fr
 path = ".."
 
 [deps.http]
-git = "https://github.com/klxdev/eider-http.git"
-version = "0.11.0"
+git = "https://github.com/eider-lang/eider-http.git"
+version = "0.11.1"
 uses = ["clock", "fs", "io", "net", "threads"]
 
 [deps.json]
-git = "https://github.com/klxdev/eider-json.git"
-version = "0.11.0"
+git = "https://github.com/eider-lang/eider-json.git"
+version = "0.11.1"
