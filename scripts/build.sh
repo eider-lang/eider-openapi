@@ -32,7 +32,18 @@ printf '\nfn main() {}\n' >> "$probe"
 ei check "$probe" > "$here/target/check.log" 2>&1 || { echo "FAIL eiderc check (every module: $probe)"; cat "$here/target/check.log"; exit 1; }
 # the generator: target/bin/eider-openapi (cli/); target/core and target/std link the toolchain's
 mkdir -p "$here/target/bin"
-ln -sfn "$toolchain/core" "$here/target/core"
-ln -sfn "$toolchain/std" "$here/target/std"
+# link <directory> <name>: a symbolic link; on Windows, where Git's ln copies the directory and a
+# symbolic link needs a privilege, a junction
+link() {
+  case $(uname -s) in
+    MINGW* | MSYS* | CYGWIN*)
+      [ ! "$2" -ef "$1" ] || return 0
+      if [ -L "$2" ]; then cmd //c rmdir "$(cygpath -w "$2")"; else rm -rf "$2"; fi # of another toolchain, or a copy
+      cmd //c mklink //J "$(cygpath -w "$2")" "$(cygpath -w "$1")" > /dev/null ;;
+    *) ln -sfn "$1" "$2" ;;
+  esac
+}
+link "$toolchain/core" "$here/target/core"
+link "$toolchain/std" "$here/target/std"
 ei build "$here/cli/main.ei" -o "$here/target/bin/eider-openapi" > "$here/target/cli.log" 2>&1 || { echo "FAIL eiderc build (cli/main.ei)"; cat "$here/target/cli.log"; exit 1; }
 echo "built eider-openapi $mine (Eider $theirs at $toolchain; $chosen)"
