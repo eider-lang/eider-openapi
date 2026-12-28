@@ -1,82 +1,126 @@
 # eider-openapi
 
-OpenAPI 3.1 services for [Eider](https://github.com/eider-lang/eider-lang), on
-[eider-http](https://github.com/eider-lang/eider-http) and
-[eider-json](https://github.com/eider-lang/eider-json). A route is registered together with its
-operation, and that one value drives the router pattern, the validation of parameters and
-JSON bodies against their schemas (a 400 problem+json listing every error, 413, 415, 401
-for `secured` operations), typed handlers (`decode / fn(T) -> Result[U, ApiError] /
-encode`) and `GET /openapi.json`, so the description can't drift from the code.
+**REST services in [Eider](https://github.com/eider-lang/eider-lang) whose OpenAPI 3.1 description can't drift from the code.**
 
-| Module | What |
-|---|---|
-| `openapi` | `service`, `op` (operations, parameters, bodies, responses, security), `typed`, `Input`, the JSON builders, `/openapi.json` |
-| `openapi/schema` | the JSON Schema 2020-12 subset services need: build, render, validate |
-| `openapi/derive` | `Schematic`: schemas derived from types and `@[serialization(...)]` (`Todo.json_schema()`); with `json_body` handlers and `check_response` no schema, decoder or encoder is written by hand |
-| `openapi/openrpc` | `openrpc.document[dyn Billing](title, version, prefix)`: the OpenRPC document of a JSON-RPC service, read from its trait's methods by reflection (the trait eider-rpc's `service.mount_trait` serves) |
-| `openapi/gen` | Eider types, an `Api` trait with `register`, and a typed `Client` from an OpenAPI 3 document (`target/bin/eider-openapi gen spec.json`) |
+[Guide](docs/guide.md) · [Reference](docs/openapi.md) · [Example service](examples/todo) · [Changelog](CHANGELOG.md)
 
-- [docs/openapi.md](docs/openapi.md): the design, the schema subset, typed handlers, errors
-  and the known gaps.
-- [docs/guide.md](docs/guide.md): a REST service with OpenAPI, step by step.
-- [examples/todo_gen](examples/todo_gen): the todo document run through `eider-openapi gen`,
-  served and called with the generated client.
-- [examples/todo](examples/todo): a CRUD service with bearer tokens, CORS, request ids, an
-  access log, Prometheus metrics, a per-route timeout, and an end-to-end test that checks
-  the served description against `tests/openapi.golden.json`.
+> [!WARNING]
+> **Alpha.** The API changes with Eider's minor versions. Schemas are a subset of JSON Schema: there are no floating-point (`number`)
+> schemas and no recursive types. Answers are not checked against the description while the service runs, only in tests that ask for it.
 
-## Using it
+- **One value, three uses.** You register a route together with its operation. That value gives the router its pattern, checks requests and
+  produces `GET /openapi.json`.
+- **Bad requests never reach your code.** Parameters and JSON bodies are checked first. The answer is a problem+json that lists every error,
+  not only the first.
+- **Schemas from your types.** Derive them, with the limits you put on the fields. No schema, decoder or encoder is written by hand.
+- **Handlers without HTTP.** A handler takes your type and returns your type or an error.
+- **Code from a description.** The generator turns an OpenAPI 3 document into types, a server trait and a typed client.
 
-```toml
-[deps.openapi]
-git = "https://github.com/klxdev/eider-openapi.git"
-version = "0.8.1"
-# pure: granted nothing
-
-[deps.http]
-git = "https://github.com/klxdev/eider-http.git"
-version = "0.8.0"
-uses = ["net", "io", "clock", "threads"]
-```
-
-then `eider fetch` and `import openapi`.
-
-## Developing
+## Get started
 
 ```sh
-sh scripts/build.sh     # fetch the dependencies, check every module
-sh scripts/test.sh      # build, then tests/*.ei and examples/*/tests/*.ei against their .out files
-EIDER_TOOLCHAIN=../eider-lang sh scripts/test.sh   # the same, against an eider-lang checkout
+eider new items && cd items
+eider add openapi --git https://github.com/klxdev/eider-openapi.git --version 0.11.0
+eider add http --git https://github.com/klxdev/eider-http.git --version 0.11.0
 ```
 
-The scripts use the toolchain [`eider`](https://github.com/eider-lang/eider-lang/blob/main/docs/site/tooling/eider.md)
-picks: `$EIDER_TOOLCHAIN` (an installed toolchain's directory, or an eider-lang checkout for
-unreleased work), else the installed release for `eider.toml`'s `eider = "0.11"` (what
-`eider toolchain show` prints here). Install `eider` and the latest toolchain with
-eider-lang's `install.sh --toolchain` (from its latest release); without either, the
-scripts stop with exit 2 and say so. The toolchain's `VERSION` must have this package's
-MAJOR.MINOR (the `eider` field of `eider.toml`), else they stop with exit 2 and say which
-release to use. eiderc and eider-pkg run through `eider` (`eider eiderc ...`, `eider eider-pkg
-...`, with that toolchain), or directly when `eider` is not on the PATH.
+openapi needs no grant. [eider-http](https://github.com/eider-lang/eider-http), which serves it, is granted `clock`, `fs`, `io`, `net` and
+`threads`. Then `import openapi`.
 
-The dependencies are git packages. To build offline or against checkouts with uncommitted
-changes, eider-pkg's `EIDER_PKG_OVERRIDE` (`name=dir,...`) takes them from local
-directories; `scripts/env.sh` sets it for you for http and json: `$EIDER_HTTP` /
-`$EIDER_JSON`, else the sibling checkouts `../eider-http` and `../eider-json`, else (json) the
-pinned release `.vendor/json` of an eider-lang checkout used as the toolchain (fetched there
-and hash-checked on first use by its `scripts/vendor.sh`), else their repositories (network). eider.lock keeps the git sources either
-way (a library doesn't commit its lock). `UPDATE_GOLDEN=1 sh scripts/test.sh` rewrites
-examples/todo's `openapi.golden.json` (review the diff).
+## Examples
 
-eider-lang's `scripts/verify.sh` builds and tests this repository against its own checkout
-when it is next to it (`scripts/check-tools.sh`).
+### A service
 
-## Versions
+```rust
+import std.net
+import std.task
+import http
+import http.problem
+import http.server
+import http.testing
+import openapi
+import openapi.derive
 
-`VERSION` and `eider.toml` hold this package's version (semver). Before 1.0 its MAJOR.MINOR
-follows the Eider toolchain it goes with (`eider = "0.11"`) and its PATCH is its own;
-CHANGELOG.md lists the releases. A release is tagged `v<version>`.
+@[derive(Serialize, Deserialize, Schematic)]
+type NewItem = { @[check(min_len = 1, max_len = 100)] name: String }
 
-## Licence
+@[derive(Serialize, Deserialize, Schematic)]
+type Item = { id: i64, name: String }
+
+fn app() -> openapi.Service {
+    let mut svc = openapi.service("Items API", "1.0.0")
+    let item = svc.component("Item", Item.json_schema())
+    let create = openapi.op("POST", "/items").operation_id("createItem")
+        .body(NewItem.json_schema(), "The new item")
+        .returns(201, "The item", item)
+    svc.add(create, openapi.json_body(|n: NewItem| -> Result[Item, problem.ApiError] {
+        Ok(Item(1, n.name))
+    }))
+    svc
+}
+
+fn main() uses io, net, clock, threads {
+    let srv = server.listen(net.ipv4(127, 0, 0, 1, 8080), server.config()).unwrap()
+    let stats = srv.serve(app().handler(), task.root()).unwrap()
+}
+
+test "a name is required" {
+    let c = testing.client(app().handler()).with_header("Content-Type", "application/json")
+    assert c.send("POST", "/items", List[], r#"{"name": "lamp"}"#.bytes()).status == 201
+    assert c.send("POST", "/items", List[], r#"{"name": ""}"#.bytes()).status == 400
+}
+```
+
+`eider run main.ei` starts it. The description is at `localhost:8080/openapi.json`, and both mistakes in this request are reported:
+
+```text
+$ curl localhost:8080/items -H 'Content-Type: application/json' -d '{"name": "", "color": "red"}'
+{"type":"about:blank","title":"Bad Request","status":400,"detail":"the request does not match the API description","errors":[{"in":"body","pointer":"#/name","detail":"must not be empty"},{"in":"body","pointer":"#/color","detail":"is not allowed here"}]}
+```
+
+### Code from a document
+
+In a checkout of this repository:
+
+```sh
+sh scripts/build.sh
+target/bin/eider-openapi gen examples/todo/tests/openapi.golden.json -o api.ei
+```
+
+`api.ei` has the types, an `Api` trait to implement and a `Client`. [examples/todo_gen](examples/todo_gen) serves and calls the result.
+
+## What is in the box
+
+| Module | What it does |
+|---|---|
+| `openapi` | Services, operations, validation, typed handlers, bearer tokens, `/openapi.json` |
+| `openapi.schema` | Builds, writes and checks schemas (a subset of JSON Schema 2020-12) |
+| `openapi.derive` | Schemas from your types and their `@[serialization(...)]` and `@[check(...)]` attributes |
+| `openapi.openrpc` | An OpenRPC document from the trait of an [eider-rpc](https://github.com/eider-lang/eider-rpc) service |
+| `openapi.gen` | The code generator behind `eider-openapi gen` |
+
+[examples/todo](examples/todo) is a complete service: bearer tokens, CORS, request ids, an access log, metrics, a timeout per route, and an
+end-to-end test that checks the served description against a recorded one.
+
+## Limits
+
+- No `number` schemas and no fractional bounds. Recursive types have no schema.
+- A served answer is not validated. `openapi.check_response` does it in tests.
+- `max_body` is checked after the server has read the body, up to the server's own limit.
+- The generator does not support `number`, `oneOf`/`allOf`/`anyOf` other than nullable, media types other than `application/json`, security
+  schemes other than HTTP bearer, recursive schemas or YAML.
+
+The full lists: [Gaps](docs/openapi.md#gaps) and [the generator](docs/openapi.md#code-from-a-document-eider-openapi-gen).
+
+## Development
+
+```sh
+sh scripts/build.sh    # fetch the dependencies, check every module, build the generator
+sh scripts/test.sh     # build, then run the tests and the examples' tests
+```
+
+Toolchains, offline builds and versions: [docs/development.md](docs/development.md).
+
+## License
 
 Copyright 2026 klxdev. Licensed under the [Apache License, Version 2.0](LICENSE).

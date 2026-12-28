@@ -41,10 +41,10 @@ produces `GET /openapi.json`. So the documentation can't drift from the code.
 ### 1. The package
 
 ```sh
-$EIDER/scripts/eider-pkg -C todo init
+eider new todo
 cd todo
-$EIDER/scripts/eider-pkg add http --git https://github.com/klxdev/eider-http.git --version 0.1.0 --uses net,io,clock,threads
-$EIDER/scripts/eider-pkg add openapi --git https://github.com/klxdev/eider-openapi.git --version 0.1.0
+eider add http --git https://github.com/klxdev/eider-http.git --version 0.11.0
+eider add openapi --git https://github.com/klxdev/eider-openapi.git --version 0.11.0
 ```
 
 openapi itself is pure, so it is granted nothing. To work on checkouts of these repositories
