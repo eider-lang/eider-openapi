@@ -1330,7 +1330,7 @@ fn client_code(inout g: Gen, ops: List[Op], schemes: List[List[u8]]) -> List[u8]
         if op.security.len() > 0 {
             w(inout o, "        if self.token.bytes().len() > 0 {{\n            req.set_header(\"Authorization\", bytes.concat(sys.lit(\"Bearer \"), self.token.bytes()))\n        }}\n")
         }
-        w(inout o, "        let resp = match client.fetch(self.addr, req, time.after_ms(self.timeout_ms)) {{\n            Ok(r) => r\n            Err(m) => {{ return Err(Failure(0, List.new(), m)) }}\n        }}\n")
+        w(inout o, "        let resp = match client.fetch(self.addr, req, time.after_ms(self.timeout_ms)) {{\n            Ok(r) => r\n            Err(e) => {{ return Err(Failure(0, List.new(), e.message)) }}\n        }}\n")
         w(inout o, "        if resp.status < 200 || resp.status >= 300 {{ return Err(Failure(resp.status, resp.body, String.from(\"unexpected status\"))) }}\n")
         if is(op.out_ty, "()") {
             w(inout o, "        Ok(())\n")
