@@ -20,8 +20,8 @@
 
 ```sh
 eider new items && cd items
-eider add openapi --git https://github.com/eider-lang/eider-openapi.git --version 0.11.1
-eider add http --git https://github.com/eider-lang/eider-http.git --version 0.11.1
+eider add openapi --git https://github.com/eider-lang/eider-openapi.git --version 0.12.0
+eider add http --git https://github.com/eider-lang/eider-http.git --version 0.12.0
 ```
 
 openapi needs no grant. [eider-http](https://github.com/eider-lang/eider-http), which serves it, is granted `clock`, `fs`, `io`, `net` and
