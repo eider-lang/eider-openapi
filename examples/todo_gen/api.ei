@@ -406,7 +406,7 @@ impl Client {
         req.set_header("Accept", sys.lit("application/json"))
         let resp = match client.fetch(self.addr, req, time.after_ms(self.timeout_ms)) {
             Ok(r) => r
-            Err(m) => { return Err(Failure(0, List.new(), m)) }
+            Err(m) => { return Err(Failure(0, List.new(), m.message)) }
         }
         if resp.status < 200 || resp.status >= 300 { return Err(Failure(resp.status, resp.body, String.from("unexpected status"))) }
         let got: Result[List[Todo], serialization.Error] = json.from_bytes(resp.body)
@@ -434,7 +434,7 @@ impl Client {
         }
         let resp = match client.fetch(self.addr, req, time.after_ms(self.timeout_ms)) {
             Ok(r) => r
-            Err(m) => { return Err(Failure(0, List.new(), m)) }
+            Err(m) => { return Err(Failure(0, List.new(), m.message)) }
         }
         if resp.status < 200 || resp.status >= 300 { return Err(Failure(resp.status, resp.body, String.from("unexpected status"))) }
         let got: Result[Todo, serialization.Error] = json.from_bytes(resp.body)
@@ -455,7 +455,7 @@ impl Client {
         req.set_header("Accept", sys.lit("application/json"))
         let resp = match client.fetch(self.addr, req, time.after_ms(self.timeout_ms)) {
             Ok(r) => r
-            Err(m) => { return Err(Failure(0, List.new(), m)) }
+            Err(m) => { return Err(Failure(0, List.new(), m.message)) }
         }
         if resp.status < 200 || resp.status >= 300 { return Err(Failure(resp.status, resp.body, String.from("unexpected status"))) }
         let got: Result[Todo, serialization.Error] = json.from_bytes(resp.body)
@@ -485,7 +485,7 @@ impl Client {
         }
         let resp = match client.fetch(self.addr, req, time.after_ms(self.timeout_ms)) {
             Ok(r) => r
-            Err(m) => { return Err(Failure(0, List.new(), m)) }
+            Err(m) => { return Err(Failure(0, List.new(), m.message)) }
         }
         if resp.status < 200 || resp.status >= 300 { return Err(Failure(resp.status, resp.body, String.from("unexpected status"))) }
         let got: Result[Todo, serialization.Error] = json.from_bytes(resp.body)
@@ -509,7 +509,7 @@ impl Client {
         }
         let resp = match client.fetch(self.addr, req, time.after_ms(self.timeout_ms)) {
             Ok(r) => r
-            Err(m) => { return Err(Failure(0, List.new(), m)) }
+            Err(m) => { return Err(Failure(0, List.new(), m.message)) }
         }
         if resp.status < 200 || resp.status >= 300 { return Err(Failure(resp.status, resp.body, String.from("unexpected status"))) }
         Ok(())

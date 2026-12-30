@@ -86,7 +86,7 @@ fn main() uses io, fs {
             let mut m = s("cannot read ")
             bytes.append(inout m, spec_path)
             bytes.append(inout m, s(": "))
-            bytes.append(inout m, e.bytes())
+            bytes.append(inout m, e.message.bytes())
             die(m, 2)
             List.new()
         }

@@ -63,7 +63,7 @@ fn main() uses io, net, clock, threads {
     let srv = match server.listen(net.ipv4(127, 0, 0, 1, port_arg()), server.config()) {
         Ok(s) => s
         Err(e) => {
-            io.errln(e.bytes())
+            io.errln(e.message.bytes())
             env.exit(1)
             return
         }
@@ -105,7 +105,7 @@ fn main() uses io, net, clock, threads {
             m.push_str(" connections")
             io.errln(m.bytes())
         }
-        Err(e) => io.errln(e.bytes())
+        Err(e) => io.errln(e.message.bytes())
     }
     let z = waiter.join()
 }

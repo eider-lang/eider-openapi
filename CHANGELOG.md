@@ -3,6 +3,10 @@
 eider-openapi's versions (semver). Before 1.0 the MAJOR.MINOR is the Eider toolchain's it
 goes with (`eider` in eider.toml), the PATCH its own.
 
+## Unreleased
+
+- For Eider 0.12: the command and the examples go with the typed errors of its standard library and of eider-http 0.12.
+
 ## 0.11.1
 
 - **New address: `https://github.com/eider-lang/eider-openapi.git`** (it was under `klxdev`; eider-lang#314). A package is known by its address, so change
