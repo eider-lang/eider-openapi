@@ -34,15 +34,15 @@ import http.problem
 import http.middleware
 import openapi.schema
 
-pub type Param = { name: List[u8], loc: List[u8], required: bool, schema: schema.Schema, desc: List[u8] }
+type Param = { name: List[u8], loc: List[u8], required: bool, schema: schema.Schema, desc: List[u8] }
 
 /// A response: `media` is the content's media type (empty with no content).
-pub type Resp = { status: i32, desc: List[u8], media: List[u8], schema: List[schema.Schema] }
+type Resp = { status: i32, desc: List[u8], media: List[u8], schema: List[schema.Schema] }
 
 /// An operation. `path` is the OpenAPI template (`/todos/{id}`); `body` holds the request
 /// body's schema (none: the operation takes no body); `security` names security schemes
 /// (`Service.bearer_auth`); `max_body` is the longest body accepted (0: the server's limit).
-pub type Op = {
+type Op = {
     method: List[u8],
     path: List[u8],
     operation_id: List[u8],
@@ -59,14 +59,14 @@ pub type Op = {
 }
 
 /// An operation on `path` (an OpenAPI path template: `/todos/{id}`).
-pub fn op(method: str, path: str) -> Op {
+fn op(method: str, path: str) -> Op {
     Op(sys.lit(method), sys.lit(path), List.new(), List.new(), List.new(), List.new(), List.new(), List.new(), false, List.new(), List.new(), List.new(), 0)
 }
 
-fn problem_ref() -> schema.Schema { schema.ref_to(sys.lit("Problem"), problem_schema()) }
+private fn problem_ref() -> schema.Schema { schema.ref_to(sys.lit("Problem"), problem_schema()) }
 
 /// The schema of an RFC 9457 problem as this package writes it.
-pub fn problem_schema() -> schema.Schema {
+fn problem_schema() -> schema.Schema {
     let mut err = schema.object()
     err = err.field("in", schema.string().allow("body").allow("path").allow("query").allow("header"))
     err = err.prop("pointer", schema.string().describe("A JSON pointer into the body"))
@@ -193,7 +193,7 @@ impl Op {
 }
 
 /// The names in a path template (`/a/{x}/b/{y}` has x and y); panics on a malformed one.
-fn template_names(path: List[u8]) -> List[List[u8]] {
+private fn template_names(path: List[u8]) -> List[List[u8]] {
     let mut out: List[List[u8]] = List.new()
     for seg in bytes.split(path, 47) {
         if seg.len() > 0 && seg[0] == 123 {
@@ -207,7 +207,7 @@ fn template_names(path: List[u8]) -> List[List[u8]] {
 }
 
 /// The router pattern of a path template: `/todos/{id}` is `/todos/:id`.
-pub fn pattern(path: List[u8]) -> List[u8] {
+fn pattern(path: List[u8]) -> List[u8] {
     let mut out: List[List[u8]] = List.new()
     for seg in bytes.split(path, 47) {
         if seg.len() > 0 && seg[0] == 123 {
@@ -223,7 +223,7 @@ pub fn pattern(path: List[u8]) -> List[u8] {
 
 /// Panics when the operation's path parameters and its template disagree, or an operation
 /// id or a parameter is declared twice (programming errors, found when the service starts).
-fn check_op(o: Op) {
+private fn check_op(o: Op) {
     let names = template_names(o.path)
     for n in names {
         let mut found = false
@@ -249,15 +249,15 @@ fn check_op(o: Op) {
 }
 
 /// UTF-8 text as a String (invalid bytes: empty).
-pub fn text(b: List[u8]) -> String { String.from_bytes(b).unwrap_or(String.from("")) }
+fn text(b: List[u8]) -> String { String.from_bytes(b).unwrap_or(String.from("")) }
 
 // ---- the validated input of a handler
 
 /// A request that passed validation: `req` (with path parameters), its body parsed (`doc`,
 /// when `has_body`), and `status`, the operation's success status.
-pub type Input = { req: http.Request, doc: json.Doc, has_body: bool, status: i32 }
+type Input = { req: http.Request, doc: json.Doc, has_body: bool, status: i32 }
 
-fn missing(what: str, name: str) -> problem.ApiError {
+private fn missing(what: str, name: str) -> problem.ApiError {
     let mut d = sys.lit(what)
     bytes.append(inout d, sys.lit(" "))
     bytes.append(inout d, sys.lit(name))
@@ -361,14 +361,14 @@ impl Input {
 
 // ---- validation
 
-fn param_value(req: http.Request, p: Param) -> Option[List[u8]] {
+private fn param_value(req: http.Request, p: Param) -> Option[List[u8]] {
     if bytes.eq(p.loc, sys.lit("path")) { return http.find(req.params, p.name) }
     if bytes.eq(p.loc, sys.lit("header")) { return http.find(req.headers, p.name) }
     http.query_value(req.query, p.name)
 }
 
 /// Checks `req` against `o` (see the module comment): the Input, or the problem to answer.
-pub fn validate(o: Op, req: http.Request) -> Result[Input, problem.ApiError] {
+fn validate(o: Op, req: http.Request) -> Result[Input, problem.ApiError] {
     let mut errs: List[problem.FieldError] = List.new()
     for p in o.params {
         match param_value(req, p) {
@@ -410,7 +410,7 @@ pub fn validate(o: Op, req: http.Request) -> Result[Input, problem.ApiError] {
 }
 
 /// The handler of an operation: `h` behind validation.
-pub fn validated(o: Op, h: fn(Input) -> http.Response) -> http.Handler {
+fn validated(o: Op, h: fn(Input) -> http.Response) -> http.Handler {
     |req: http.Request| -> http.Response {
         match validate(o, req) {
             Ok(i) => h(i)
@@ -424,7 +424,7 @@ pub fn validated(o: Op, h: fn(Input) -> http.Response) -> http.Handler {
 /// A handler from a decoder, a typed function and an encoder (see the module comment). The
 /// answer is the operation's success status with `encode(u)` as an `application/json` body
 /// (no body for 204), or the ApiError's problem+json.
-pub fn typed[T, U](decode: fn(Input) -> Result[T, problem.ApiError], f: fn(T) -> Result[U, problem.ApiError], encode: fn(U) -> List[u8]) -> fn(Input) -> http.Response {
+fn typed[T, U](decode: fn(Input) -> Result[T, problem.ApiError], f: fn(T) -> Result[U, problem.ApiError], encode: fn(U) -> List[u8]) -> fn(Input) -> http.Response {
     |i: Input| -> http.Response {
         let t = match decode(i) {
             Ok(x) => x
@@ -443,7 +443,7 @@ pub fn typed[T, U](decode: fn(Input) -> Result[T, problem.ApiError], f: fn(T) ->
 // ---- typed handlers over derived codecs
 
 /// The JSON pointer of a decoder path: `lines[0].sku` is `#/lines/0/sku`.
-fn pointer(path: List[u8]) -> List[u8] {
+private fn pointer(path: List[u8]) -> List[u8] {
     let mut out = sys.lit("#")
     if path.len() == 0 { return out }
     out.push(47)
@@ -459,7 +459,7 @@ fn pointer(path: List[u8]) -> List[u8] {
 
 /// A 400 with one field error for each thing wrong with the body (a failed decode can report
 /// several: every `@[check]` violation of a record is one).
-fn decode_failed(e: serialization.Error) -> problem.ApiError {
+private fn decode_failed(e: serialization.Error) -> problem.ApiError {
     let mut p = problem.bad_request("the request does not match the API description")
     for x in serialization.errors(e) {
         p.errors.push(problem.FieldError(sys.lit("body"), pointer(x.path), x.msg))
@@ -469,7 +469,7 @@ fn decode_failed(e: serialization.Error) -> problem.ApiError {
 
 /// The request body of `i` decoded as a `T` with eider-json's codec (it was validated
 /// against the operation's schema first; a body the schema accepts but T doesn't is a 400).
-pub fn body_as[T: serialization.Deserialize](i: Input) -> Result[T, problem.ApiError] {
+fn body_as[T: serialization.Deserialize](i: Input) -> Result[T, problem.ApiError] {
     if !i.has_body { return Err(problem.bad_request("a JSON body is required")) }
     match T.deserialize(json.deserializer(i.doc, i.doc.root)) {
         Ok(x) => Ok(x)
@@ -479,7 +479,7 @@ pub fn body_as[T: serialization.Deserialize](i: Input) -> Result[T, problem.ApiE
 
 /// The answer to a handler's result: `u` encoded as JSON with the operation's success
 /// status (none for 204), or the error's problem+json.
-pub fn answer[U: serialization.Serialize](i: Input, r: Result[U, problem.ApiError]) -> http.Response {
+fn answer[U: serialization.Serialize](i: Input, r: Result[U, problem.ApiError]) -> http.Response {
     match r {
         Ok(u) => {
             if i.status == 204 { return http.response(204) }
@@ -495,7 +495,7 @@ pub fn answer[U: serialization.Serialize](i: Input, r: Result[U, problem.ApiErro
 /// A handler from `f(T) -> U` where the body is a `T` and the answer a `U`, both through
 /// their derived JSON codecs: `svc.add(op, openapi.json_body(create))`. With the schemas
 /// from `Schematic` (`T.json_schema()`) nothing about T or U is written by hand.
-pub fn json_body[T: serialization.Deserialize, U: serialization.Serialize](f: fn(T) -> Result[U, problem.ApiError]) -> fn(Input) -> http.Response {
+fn json_body[T: serialization.Deserialize, U: serialization.Serialize](f: fn(T) -> Result[U, problem.ApiError]) -> fn(Input) -> http.Response {
     |i: Input| -> http.Response {
         let got: Result[T, problem.ApiError] = body_as(i)
         match got {
@@ -507,7 +507,7 @@ pub fn json_body[T: serialization.Deserialize, U: serialization.Serialize](f: fn
 
 /// `json_body` for a function that also reads the `Input` (path and query parameters,
 /// the principal).
-pub fn json_body_with[T: serialization.Deserialize, U: serialization.Serialize](f: fn(Input, T) -> Result[U, problem.ApiError]) -> fn(Input) -> http.Response {
+fn json_body_with[T: serialization.Deserialize, U: serialization.Serialize](f: fn(Input, T) -> Result[U, problem.ApiError]) -> fn(Input) -> http.Response {
     |i: Input| -> http.Response {
         let got: Result[T, problem.ApiError] = body_as(i)
         match got {
@@ -518,7 +518,7 @@ pub fn json_body_with[T: serialization.Deserialize, U: serialization.Serialize](
 }
 
 /// A handler for an operation without a body: `f(Input) -> U`, the answer through U's codec.
-pub fn json_out[U: serialization.Serialize](f: fn(Input) -> Result[U, problem.ApiError]) -> fn(Input) -> http.Response {
+fn json_out[U: serialization.Serialize](f: fn(Input) -> Result[U, problem.ApiError]) -> fn(Input) -> http.Response {
     |i: Input| -> http.Response { answer(i, f(i)) }
 }
 
@@ -529,7 +529,7 @@ pub fn json_out[U: serialization.Serialize](f: fn(Input) -> Result[U, problem.Ap
 /// present when it shouldn't be, or the JSON body doesn't match the status's schema
 /// (every error, located by a JSON pointer). None: it matches. For tests, to catch a
 /// handler that returns data its description does not promise (O7).
-pub fn check_response(svc: Service, method: str, path: str, resp: http.Response) -> List[problem.FieldError] {
+fn check_response(svc: Service, method: str, path: str, resp: http.Response) -> List[problem.FieldError] {
     let mut errs: List[problem.FieldError] = List.new()
     for o in svc.ops {
         if bytes.eq(o.method, sys.lit(method)) && bytes.eq(o.path, sys.lit(path)) {
@@ -571,17 +571,17 @@ pub fn check_response(svc: Service, method: str, path: str, resp: http.Response)
 }
 
 /// A decoder for operations without input.
-pub fn no_input(i: Input) -> Result[bool, problem.ApiError] { Ok(true) }
+fn no_input(i: Input) -> Result[bool, problem.ApiError] { Ok(true) }
 
 /// An encoder for operations without output (204).
-pub fn no_output(b: bool) -> List[u8] { List.new() }
+fn no_output(b: bool) -> List[u8] { List.new() }
 
 // ---- writing JSON results
 
 /// A JSON object written member by member: `openapi.obj().int("id", 1).str("title", t).done()`.
-pub type Obj = { out: List[u8], n: usize }
+type Obj = { out: List[u8], n: usize }
 
-pub fn obj() -> Obj { Obj(sys.lit(r"{"), 0) }
+fn obj() -> Obj { Obj(sys.lit(r"{"), 0) }
 
 impl Obj {
     fn key(self, k: str) -> Obj {
@@ -624,7 +624,7 @@ impl Obj {
 }
 
 /// A JSON array of JSON texts.
-pub fn arr(items: List[List[u8]]) -> List[u8] {
+fn arr(items: List[List[u8]]) -> List[u8] {
     let mut out = sys.lit("[")
     bytes.append(inout out, bytes.join(items, sys.lit(",")))
     out.push(93)
@@ -634,10 +634,10 @@ pub fn arr(items: List[List[u8]]) -> List[u8] {
 // ---- the document
 
 /// A security scheme: `kind` "bearer" or "basic" (HTTP authentication schemes).
-type Scheme = { name: List[u8], kind: List[u8], check: fn(List[u8]) -> Option[List[u8]] }
+private type Scheme = { name: List[u8], kind: List[u8], check: fn(List[u8]) -> Option[List[u8]] }
 
 /// A service: its description and its router (see the module comment).
-pub type Service = {
+type Service = {
     title: List[u8],
     version: List[u8],
     desc: List[u8],
@@ -648,13 +648,13 @@ pub type Service = {
     doc_path: List[u8],
 }
 
-pub fn service(title: str, version: str) -> Service {
+fn service(title: str, version: str) -> Service {
     Service(sys.lit(title), sys.lit(version), List.new(), List.new(), List.new(), List.new(), router.new(), sys.lit("/openapi.json"))
 }
 
-fn str_node(inout d: json.Doc, s: List[u8]) -> u32 { json.new_string(inout d, s) }
+private fn str_node(inout d: json.Doc, s: List[u8]) -> u32 { json.new_string(inout d, s) }
 
-fn content(inout d: json.Doc, media: List[u8], s: schema.Schema) -> u32 {
+private fn content(inout d: json.Doc, media: List[u8], s: schema.Schema) -> u32 {
     let mut sk: List[List[u8]] = List.new()
     sk.push(sys.lit("schema"))
     let mut sv: List[u32] = List.new()
@@ -667,7 +667,7 @@ fn content(inout d: json.Doc, media: List[u8], s: schema.Schema) -> u32 {
     json.new_object(inout d, ck, cv)
 }
 
-fn lower_method(m: List[u8]) -> List[u8] { http.lower(m) }
+private fn lower_method(m: List[u8]) -> List[u8] { http.lower(m) }
 
 impl Service {
     fn describe(inout self, text: str) { self.desc = sys.lit(text) }
@@ -841,7 +841,7 @@ impl Service {
     }
 }
 
-fn emit_op(inout d: json.Doc, o: Op) -> u32 {
+private fn emit_op(inout d: json.Doc, o: Op) -> u32 {
     let mut ks: List[List[u8]] = List.new()
     let mut vs: List[u32] = List.new()
     if o.tags.len() > 0 {
@@ -948,18 +948,18 @@ fn emit_op(inout d: json.Doc, o: Op) -> u32 {
 
 /// Node `id` of `d` as indented JSON text (two spaces; members in their order), ending
 /// without a newline: for goldens and for people.
-pub fn pretty(d: json.Doc, id: u32) -> List[u8] {
+fn pretty(d: json.Doc, id: u32) -> List[u8] {
     let mut out: List[u8] = List.new()
     pretty_into(inout out, d, id, 0)
     out
 }
 
-fn indent(inout out: List[u8], n: usize) {
+private fn indent(inout out: List[u8], n: usize) {
     out.push(10)
     for k in 0..n { bytes.append(inout out, sys.lit("  ")) }
 }
 
-fn pretty_into(inout out: List[u8], d: json.Doc, id: u32, depth: usize) {
+private fn pretty_into(inout out: List[u8], d: json.Doc, id: u32, depth: usize) {
     let k = json.kind(d, id)
     let n = json.len(d, id)
     if k == json.ARRAY && n > 0 {

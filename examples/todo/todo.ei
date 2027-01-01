@@ -31,22 +31,22 @@ import http.metrics
 import openapi
 import openapi.schema
 
-pub type Todo = { id: i64, title: List[u8], done: bool, priority: List[u8], note: Option[List[u8]] }
+type Todo = { id: i64, title: List[u8], done: bool, priority: List[u8], note: Option[List[u8]] }
 
 // ids grow with every create, so sorted ids are creation order
-type Db = { next: i64, items: Map[i64, Todo] }
+private type Db = { next: i64, items: Map[i64, Todo] }
 
 /// The service's state; copies share it.
-pub type Store = { st: sync.Lock[Db] }
+type Store = { st: sync.Lock[Db] }
 
-pub fn store() -> Store { Store(sync.lock(Db(1, Map.new()))) }
+fn store() -> Store { Store(sync.lock(Db(1, Map.new()))) }
 
-pub type NewTodo = { title: List[u8], priority: List[u8], note: Option[List[u8]] }
+type NewTodo = { title: List[u8], priority: List[u8], note: Option[List[u8]] }
 
 /// A change: None leaves a field as it is; `note` is Some(None) to clear it.
-pub type Patch = { title: Option[List[u8]], done: Option[bool], priority: Option[List[u8]], note: Option[Option[List[u8]]] }
+type Patch = { title: Option[List[u8]], done: Option[bool], priority: Option[List[u8]], note: Option[Option[List[u8]]] }
 
-pub type Filter = { done: Option[bool], priority: Option[List[u8]], limit: i64 }
+type Filter = { done: Option[bool], priority: Option[List[u8]], limit: i64 }
 
 impl Store {
     fn create(self, n: NewTodo) -> Todo {
@@ -119,13 +119,13 @@ impl Store {
 
 // ---- schemas, decoders and encoders (what JSON derive will generate: docs/openapi.md)
 
-fn priority() -> schema.Schema { schema.string().allow("low").allow("normal").allow("high") }
+private fn priority() -> schema.Schema { schema.string().allow("low").allow("normal").allow("high") }
 
-fn title() -> schema.Schema { schema.string().min_length(1).max_length(200) }
+private fn title() -> schema.Schema { schema.string().min_length(1).max_length(200) }
 
-fn note() -> schema.Schema { schema.string().max_length(1000).nullable() }
+private fn note() -> schema.Schema { schema.string().max_length(1000).nullable() }
 
-fn todo_schema() -> schema.Schema {
+private fn todo_schema() -> schema.Schema {
     let mut s = schema.object().describe("A thing to do").closed()
     s = s.field("id", schema.integer().format("int64").min(1))
     s = s.field("title", title())
@@ -134,52 +134,52 @@ fn todo_schema() -> schema.Schema {
     s.field("note", note())
 }
 
-fn new_todo_schema() -> schema.Schema {
+private fn new_todo_schema() -> schema.Schema {
     let mut s = schema.object().describe("A new todo (priority defaults to normal)").closed()
     s = s.field("title", title())
     s.prop("priority", priority()).prop("note", note())
 }
 
-fn patch_schema() -> schema.Schema {
+private fn patch_schema() -> schema.Schema {
     let mut s = schema.object().describe("The fields to change; a null note removes it").closed()
     s = s.prop("title", title()).prop("done", schema.boolean())
     s.prop("priority", priority()).prop("note", note())
 }
 
-pub fn todo_json(t: Todo) -> List[u8] {
+fn todo_json(t: Todo) -> List[u8] {
     openapi.obj().int("id", t.id).str("title", t.title).bool("done", t.done).str("priority", t.priority).opt_str("note", t.note).done()
 }
 
-fn todos_json(ts: List[Todo]) -> List[u8] {
+private fn todos_json(ts: List[Todo]) -> List[u8] {
     let mut items: List[List[u8]] = List.new()
     for t in ts { items.push(todo_json(t)) }
     openapi.arr(items)
 }
 
-fn decode_new(i: openapi.Input) -> Result[NewTodo, problem.ApiError] {
+private fn decode_new(i: openapi.Input) -> Result[NewTodo, problem.ApiError] {
     Ok(NewTodo(i.str("title")?, i.opt_str("priority").unwrap_or(sys.lit("normal")), i.opt_str("note")))
 }
 
-fn decode_patch(i: openapi.Input) -> Result[(i64, Patch), problem.ApiError] {
+private fn decode_patch(i: openapi.Input) -> Result[(i64, Patch), problem.ApiError] {
     let id = i.path_int("id")?
     let note: Option[Option[List[u8]]] = if i.is_null("note") { Some(None) } else { if i.member("note").is_some() { Some(i.opt_str("note")) } else { None } }
     Ok((id, Patch(i.opt_str("title"), i.opt_bool("done"), i.opt_str("priority"), note)))
 }
 
-fn decode_filter(i: openapi.Input) -> Result[Filter, problem.ApiError] {
+private fn decode_filter(i: openapi.Input) -> Result[Filter, problem.ApiError] {
     Ok(Filter(i.query_bool("done")?, i.query("priority"), i.query_int("limit")?.unwrap_or(50)))
 }
 
-fn decode_id(i: openapi.Input) -> Result[i64, problem.ApiError] { i.path_int("id") }
+private fn decode_id(i: openapi.Input) -> Result[i64, problem.ApiError] { i.path_int("id") }
 
-fn no_todo(id: i64) -> problem.ApiError {
+private fn no_todo(id: i64) -> problem.ApiError {
     let mut d = sys.lit("there is no todo ")
     bytes.append(inout d, bytes.from_i64(id))
     problem.with_detail(404, d)
 }
 
 /// The described service over `s`: write operations need a token `tokens` knows.
-pub fn service(s: Store, tokens: fn(List[u8]) -> Option[List[u8]], list_pool: task.Pool) -> openapi.Service uses io, clock {
+fn service(s: Store, tokens: fn(List[u8]) -> Option[List[u8]], list_pool: task.Pool) -> openapi.Service uses io, clock {
     let mut svc = openapi.service("Todo API", "1.0.0")
     svc.describe("An example REST service on eider-http and eider-openapi")
     svc.bearer_auth("bearerAuth", tokens)
@@ -223,11 +223,11 @@ pub fn service(s: Store, tokens: fn(List[u8]) -> Option[List[u8]], list_pool: ta
 }
 
 /// What the whole application is made of besides the store.
-pub type Parts[W] = { log: sync.Lock[W], metrics: metrics.Metrics, ids: middleware.Ids, cors: middleware.Cors, list_pool: task.Pool }
+type Parts[W] = { log: sync.Lock[W], metrics: metrics.Metrics, ids: middleware.Ids, cors: middleware.Cors, list_pool: task.Pool }
 
 /// The application: the service, `/metrics`, and the middleware around them (outermost
 /// first: request id, access log, metrics, problem+json errors, CORS).
-pub fn app[W: stream.Writer + Copy](s: Store, tokens: fn(List[u8]) -> Option[List[u8]], p: Parts[W]) -> http.Handler uses io, clock {
+fn app[W: stream.Writer + Copy](s: Store, tokens: fn(List[u8]) -> Option[List[u8]], p: Parts[W]) -> http.Handler uses io, clock {
     let mut svc = service(s, tokens, p.list_pool)
     svc.raw("GET", "/metrics", p.metrics.handler())
     let inner = middleware.cors(p.cors, svc.handler())

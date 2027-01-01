@@ -16,8 +16,8 @@ fn run(label: str, spec: str) uses io {
             // the types, and the trait
             let mut show = false
             for l in bytes.lines(src) {
-                if bytes.starts_with(l, lit("// ---- types")) || bytes.starts_with(l, lit("pub trait")) { show = true }
-                if bytes.starts_with(l, lit("// ---- schemas")) || bytes.starts_with(l, lit("pub fn service")) { show = false }
+                if bytes.starts_with(l, lit("// ---- types")) || bytes.starts_with(l, lit("trait")) { show = true }
+                if bytes.starts_with(l, lit("// ---- schemas")) || bytes.starts_with(l, lit("fn service")) { show = false }
                 if show && l.len() > 0 { io.outln(l) }
             }
         }

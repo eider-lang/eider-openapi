@@ -25,24 +25,24 @@ import std.validate
 import json
 import http.problem
 
-pub const ANY: i32 = 0
-pub const OBJECT: i32 = 1
-pub const ARRAY: i32 = 2
-pub const STRING: i32 = 3
-pub const INTEGER: i32 = 4
-pub const BOOLEAN: i32 = 5
-pub const REF: i32 = 6
-pub const ONE_OF: i32 = 7
+const ANY: i32 = 0
+const OBJECT: i32 = 1
+const ARRAY: i32 = 2
+const STRING: i32 = 3
+const INTEGER: i32 = 4
+const BOOLEAN: i32 = 5
+const REF: i32 = 6
+const ONE_OF: i32 = 7
 
 /// Validation stops collecting errors after this many.
-pub const MAX_ERRORS: usize = 20
+const MAX_ERRORS: usize = 20
 
-pub type Prop = { name: List[u8], schema: Schema }
+type Prop = { name: List[u8], schema: Schema }
 
 /// A schema (see the module comment). `min_len`/`max_len` are -1 when unset (strings: length
 /// in scalars; arrays: number of items). `items` holds the element schema of an ARRAY and the
 /// named schema of a REF. `choices` is a string enum. `example` is JSON text.
-pub type Schema = {
+type Schema = {
     kind: i32,
     desc: List[u8],
     props: List[Prop],
@@ -61,17 +61,17 @@ pub type Schema = {
     extra: List[Schema],
 }
 
-fn of(kind: i32) -> Schema {
+private fn of(kind: i32) -> Schema {
     Schema(kind, List.new(), List.new(), List.new(), false, List.new(), List.new(), false, -1, -1, None, None, List.new(), List.new(), List.new(), List.new())
 }
 
-pub fn any() -> Schema { of(ANY) }
-pub fn object() -> Schema { of(OBJECT) }
-pub fn string() -> Schema { of(STRING) }
-pub fn integer() -> Schema { of(INTEGER) }
-pub fn boolean() -> Schema { of(BOOLEAN) }
+fn any() -> Schema { of(ANY) }
+fn object() -> Schema { of(OBJECT) }
+fn string() -> Schema { of(STRING) }
+fn integer() -> Schema { of(INTEGER) }
+fn boolean() -> Schema { of(BOOLEAN) }
 
-pub fn array(items: Schema) -> Schema {
+fn array(items: Schema) -> Schema {
     let mut s = of(ARRAY)
     s.items.push(items)
     s
@@ -79,14 +79,14 @@ pub fn array(items: Schema) -> Schema {
 
 /// One of `alts` (`oneOf`): a value must match one of them (what a derived enum with fields
 /// is, openapi.derive).
-pub fn one_of(alts: List[Schema]) -> Schema {
+fn one_of(alts: List[Schema]) -> Schema {
     let mut s = of(ONE_OF)
     s.items = alts
     s
 }
 
 /// An object whose members all have schema `values` (`additionalProperties`; a Map[String, T]).
-pub fn map_of(values: Schema) -> Schema {
+fn map_of(values: Schema) -> Schema {
     let mut s = of(OBJECT)
     s.extra.push(values)
     s
@@ -94,7 +94,7 @@ pub fn map_of(values: Schema) -> Schema {
 
 /// A reference to component `name` whose schema is `target` (openapi.Service.component makes
 /// these).
-pub fn ref_to(name: List[u8], target: Schema) -> Schema {
+fn ref_to(name: List[u8], target: Schema) -> Schema {
     let mut s = of(REF)
     s.name = name
     s.items.push(target)
@@ -205,7 +205,7 @@ impl Schema {
 
 // ---- rendering
 
-fn type_name(kind: i32) -> str {
+private fn type_name(kind: i32) -> str {
     match kind {
         1 => "object"
         2 => "array"
@@ -217,7 +217,7 @@ fn type_name(kind: i32) -> str {
 }
 
 /// The schema as a node of `d` (children are added first, as json's builder wants).
-pub fn emit(inout d: json.Doc, s: Schema) -> u32 {
+fn emit(inout d: json.Doc, s: Schema) -> u32 {
     let inner = emit_plain(inout d, s)
     if !s.nullable { return inner }
     let mut nk: List[List[u8]] = List.new()
@@ -236,7 +236,7 @@ pub fn emit(inout d: json.Doc, s: Schema) -> u32 {
     json.new_object(inout d, ks, vs)
 }
 
-fn emit_plain(inout d: json.Doc, s: Schema) -> u32 {
+private fn emit_plain(inout d: json.Doc, s: Schema) -> u32 {
     let mut ks: List[List[u8]] = List.new()
     let mut vs: List[u32] = List.new()
     if s.kind == REF {
@@ -348,7 +348,7 @@ fn emit_plain(inout d: json.Doc, s: Schema) -> u32 {
 }
 
 /// Node `id` of `src` copied into `d`.
-pub fn copy_node(inout d: json.Doc, src: json.Doc, id: u32) -> u32 {
+fn copy_node(inout d: json.Doc, src: json.Doc, id: u32) -> u32 {
     let k = json.kind(src, id)
     if k == json.NULL { return json.new_null(inout d) }
     if k == json.BOOL { return json.new_bool(inout d, json.as_bool(src, id).unwrap()) }
@@ -372,7 +372,7 @@ pub fn copy_node(inout d: json.Doc, src: json.Doc, id: u32) -> u32 {
 /// an optional property that is not nullable, written as `null` by a derived encoder for an
 /// `Option` that is None, is left out (an absent member decodes to None). Text that is not
 /// JSON, or that does not have the shape of `s`, comes back as it was.
-pub fn prune(s: Schema, text: List[u8]) -> List[u8] {
+fn prune(s: Schema, text: List[u8]) -> List[u8] {
     let d = match json.parse(text) {
         Ok(x) => x
         Err(e) => { return text }
@@ -382,7 +382,7 @@ pub fn prune(s: Schema, text: List[u8]) -> List[u8] {
     json.write(o, root)
 }
 
-fn prune_node(inout o: json.Doc, s: Schema, d: json.Doc, id: u32) -> u32 {
+private fn prune_node(inout o: json.Doc, s: Schema, d: json.Doc, id: u32) -> u32 {
     let t = s.target()
     let k = json.kind(d, id)
     if t.kind == OBJECT && k == json.OBJECT {
@@ -415,7 +415,7 @@ fn prune_node(inout o: json.Doc, s: Schema, d: json.Doc, id: u32) -> u32 {
 }
 
 /// The schema as compact JSON text.
-pub fn to_json(s: Schema) -> List[u8] {
+fn to_json(s: Schema) -> List[u8] {
     let mut d = json.new_doc()
     let root = emit(inout d, s)
     json.write(d, root)
@@ -424,7 +424,7 @@ pub fn to_json(s: Schema) -> List[u8] {
 // ---- validation
 
 /// Unicode scalars in UTF-8 text (bytes that don't continue a sequence).
-pub fn scalars(s: List[u8]) -> i64 {
+fn scalars(s: List[u8]) -> i64 {
     let mut n: i64 = 0
     for c in s {
         if (c & 192) != 128 { n += 1 }
@@ -432,11 +432,11 @@ pub fn scalars(s: List[u8]) -> i64 {
     n
 }
 
-fn add(inout errs: List[problem.FieldError], path: List[List[u8]], detail: List[u8]) {
+private fn add(inout errs: List[problem.FieldError], path: List[List[u8]], detail: List[u8]) {
     if errs.len() < MAX_ERRORS { errs.push(problem.FieldError(sys.lit("body"), problem.pointer(path), detail)) }
 }
 
-fn msg(a: str, n: i64, b: str) -> List[u8] {
+private fn msg(a: str, n: i64, b: str) -> List[u8] {
     let mut m = sys.lit(a)
     bytes.append(inout m, bytes.from_i64(n))
     bytes.append(inout m, sys.lit(b))
@@ -444,7 +444,7 @@ fn msg(a: str, n: i64, b: str) -> List[u8] {
 }
 
 /// "must have at least 2 items" / "1 item".
-fn count_msg(a: str, n: i64, what: str) -> List[u8] {
+private fn count_msg(a: str, n: i64, what: str) -> List[u8] {
     let mut m = msg(a, n, " ")
     bytes.append(inout m, sys.lit(what))
     if n != 1 { m.push(115) }
@@ -452,7 +452,7 @@ fn count_msg(a: str, n: i64, what: str) -> List[u8] {
 }
 
 /// "one of \"a\", \"b\"".
-fn choices_text(cs: List[List[u8]]) -> List[u8] {
+private fn choices_text(cs: List[List[u8]]) -> List[u8] {
     let mut m = sys.lit("must be one of ")
     for i in 0..cs.len() {
         if i > 0 { bytes.append(inout m, sys.lit(", ")) }
@@ -462,7 +462,7 @@ fn choices_text(cs: List[List[u8]]) -> List[u8] {
 }
 
 /// What is wrong with a string `v` for `s` (a string schema), or None.
-fn check_string(s: Schema, v: List[u8]) -> Option[List[u8]] {
+private fn check_string(s: Schema, v: List[u8]) -> Option[List[u8]] {
     if s.choices.len() > 0 {
         let mut found = false
         for c in s.choices {
@@ -492,7 +492,7 @@ fn check_string(s: Schema, v: List[u8]) -> Option[List[u8]] {
     None
 }
 
-fn check_int(s: Schema, v: i64) -> Option[List[u8]] {
+private fn check_int(s: Schema, v: i64) -> Option[List[u8]] {
     match s.minimum {
         Some(lo) => {
             if v < lo { return Some(msg("must be at least ", lo, "")) }
@@ -510,7 +510,7 @@ fn check_int(s: Schema, v: i64) -> Option[List[u8]] {
 
 /// Validates node `id` of `d` against `s`; errors are added to `errs` with `path` (the
 /// tokens of the node's JSON pointer).
-pub fn check(s: Schema, d: json.Doc, id: u32, path: List[List[u8]], inout errs: List[problem.FieldError]) {
+fn check(s: Schema, d: json.Doc, id: u32, path: List[List[u8]], inout errs: List[problem.FieldError]) {
     let k = json.kind(d, id)
     if s.nullable && k == json.NULL { return }
     if s.kind == REF {
@@ -613,7 +613,7 @@ pub fn check(s: Schema, d: json.Doc, id: u32, path: List[List[u8]], inout errs: 
 /// A value for a ONE_OF: valid when some alternative accepts it. When none does, the errors
 /// are the alternative an object's `type`/discriminator-like string member points at when
 /// there is exactly one object alternative with that member value, else one error.
-fn check_one_of(s: Schema, d: json.Doc, id: u32, path: List[List[u8]], inout errs: List[problem.FieldError]) {
+private fn check_one_of(s: Schema, d: json.Doc, id: u32, path: List[List[u8]], inout errs: List[problem.FieldError]) {
     let k = json.kind(d, id)
     let mut best: List[problem.FieldError] = List.new()
     let mut have = false
@@ -638,7 +638,7 @@ fn check_one_of(s: Schema, d: json.Doc, id: u32, path: List[List[u8]], inout err
 
 /// Whether every single-valued string enum property of object schema `t` (a discriminator)
 /// is what the object at `id` has.
-fn tag_agrees(t: Schema, d: json.Doc, id: u32) -> bool {
+private fn tag_agrees(t: Schema, d: json.Doc, id: u32) -> bool {
     if t.kind != OBJECT { return true }
     for p in t.props {
         if p.schema.kind == STRING && p.schema.choices.len() == 1 {
@@ -659,14 +659,14 @@ fn tag_agrees(t: Schema, d: json.Doc, id: u32) -> bool {
 }
 
 /// Validates a whole JSON document: the errors (none: valid).
-pub fn validate(s: Schema, d: json.Doc) -> List[problem.FieldError] {
+fn validate(s: Schema, d: json.Doc) -> List[problem.FieldError] {
     let mut errs: List[problem.FieldError] = List.new()
     check(s, d, d.root, List.new(), inout errs)
     errs
 }
 
 /// A decimal integer in i64's range: an optional `-`, then digits, nothing else.
-pub fn parse_int(t: List[u8]) -> Option[i64] {
+fn parse_int(t: List[u8]) -> Option[i64] {
     if t.len() == 0 || t.len() > 20 { return None }
     let neg = t[0] == 45
     let start: usize = if neg { 1 } else { 0 }
@@ -687,7 +687,7 @@ pub fn parse_int(t: List[u8]) -> Option[i64] {
 
 /// What is wrong with parameter text `v` for `s` (string, integer, boolean, their enums and
 /// bounds), or None. Other kinds are not supported as parameters (a programming error).
-pub fn check_text(s: Schema, v: List[u8]) -> Option[List[u8]] {
+fn check_text(s: Schema, v: List[u8]) -> Option[List[u8]] {
     let t = s.target()
     if t.kind == STRING { return check_string(t, v) }
     if t.kind == INTEGER {

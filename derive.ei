@@ -37,7 +37,7 @@ import std.serialization
 import openapi.schema
 
 @[derive]
-pub trait Schematic {
+trait Schematic {
     fn json_schema() -> schema.Schema {
         let proto: Self = Self.sample()
         comptime if is_enum_type[Self] { enum_schema(proto) } else { record_schema(proto) }
@@ -114,7 +114,7 @@ impl[T: Schematic] Schematic for Map[String, T] {
 
 /// The rules that apply to a value itself, not to the container that holds it: a number's range,
 /// a string's format and allowed values; through arrays and maps to their elements.
-fn leaf_rules(s: schema.Schema, r: serialization.check) -> schema.Schema {
+private fn leaf_rules(s: schema.Schema, r: serialization.check) -> schema.Schema {
     let mut o = s.copy()
     if o.kind == schema.ARRAY {
         o.items[0] = leaf_rules(o.items[0].copy(), r)
@@ -148,7 +148,7 @@ fn leaf_rules(s: schema.Schema, r: serialization.check) -> schema.Schema {
 }
 
 /// `s`, the schema of a field, with the field's `@[check]` rules applied.
-pub fn refine(s: schema.Schema, r: serialization.check) -> schema.Schema {
+fn refine(s: schema.Schema, r: serialization.check) -> schema.Schema {
     let mut o = leaf_rules(s, r)
     // sizes belong to the field's own value: a string, an array
     if o.kind == schema.STRING || o.kind == schema.ARRAY {
@@ -160,31 +160,31 @@ pub fn refine(s: schema.Schema, r: serialization.check) -> schema.Schema {
 
 // ---- records
 
-fn sample_of[F: Schematic]() -> F { F.sample() }
+private fn sample_of[F: Schematic]() -> F { F.sample() }
 
-pub fn record_sample[T]() -> T {
+fn record_sample[T]() -> T {
     T(comptime for f in fields(T) { sample_of() })
 }
 
 /// Field `name` of an object schema: its type's schema, required unless the type is an
 /// Option or `has_default`. Returns a placeholder of the type (see `sample`).
-fn prop_of[F: Schematic](inout s: schema.Schema, name: List[u8], has_default: bool, rules: serialization.check) -> F {
+private fn prop_of[F: Schematic](inout s: schema.Schema, name: List[u8], has_default: bool, rules: serialization.check) -> F {
     s.props.push(schema.Prop(name.copy(), refine(F.json_schema(), rules)))
     if !F.absent_ok() && !has_default { s.required.push(name) }
     F.sample()
 }
 
 /// A flattened field: the properties of its (object) schema join `s`.
-fn flat_of[F: Schematic](inout s: schema.Schema) -> F {
+private fn flat_of[F: Schematic](inout s: schema.Schema) -> F {
     let inner = F.json_schema().target()
     for p in inner.props { s.props.push(p) }
     for r in inner.required { s.required.push(r) }
     F.sample()
 }
 
-fn leave_alone[F: Schematic]() -> F { F.sample() }
+private fn leave_alone[F: Schematic]() -> F { F.sample() }
 
-pub fn record_schema[T](proto: T) -> schema.Schema {
+fn record_schema[T](proto: T) -> schema.Schema {
     let mut s = schema.object()
     let placeholder = T(comptime for f in fields(T) {
         comptime if attr[serialization.serialization](f).skip || attr[serialization.json](f).skip {
@@ -203,7 +203,7 @@ pub fn record_schema[T](proto: T) -> schema.Schema {
 
 // ---- enums
 
-fn enum_sample[T]() -> T {
+private fn enum_sample[T]() -> T {
     comptime for v in variants(T) {
         return v(comptime for f in fields(v) { sample_of() })
     }
@@ -211,18 +211,18 @@ fn enum_sample[T]() -> T {
 }
 
 /// The tag key of enum T for JSON ("" when variants are keyed by their name).
-fn tag_of[T](proto: T) -> str {
+private fn tag_of[T](proto: T) -> str {
     serialization.pick("json", attr[serialization.serialization](T).tag, attr[serialization.json](T).tag, "")
 }
 
 /// Field `name` of a variant's object schema (always required, as the encoder writes it).
-fn variant_prop[F: Schematic](inout s: schema.Schema, name: List[u8]) -> F {
+private fn variant_prop[F: Schematic](inout s: schema.Schema, name: List[u8]) -> F {
     s.props.push(schema.Prop(name.copy(), F.json_schema()))
     s.required.push(name)
     F.sample()
 }
 
-pub fn enum_schema[T](proto: T) -> schema.Schema {
+fn enum_schema[T](proto: T) -> schema.Schema {
     let mut unit = schema.string()
     let mut alts: List[schema.Schema] = List.new()
     comptime for v in variants(T) {

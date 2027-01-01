@@ -8,18 +8,18 @@
 //!
 //! What is generated, for a document titled "Todo API" with operation `getTodo`:
 //!
-//!  - `pub type Todo = { ... }` per component schema (and one per inline object or enum, named
+//!  - `type Todo = { ... }` per component schema (and one per inline object or enum, named
 //!    after its operation or parent): an object is a record (a property that is not required is
 //!    an Option, a name that isn't an identifier gets `@[json(name = ...)]`, additionalProperties:
 //!    false is the derived codecs' default, anything else says `@[json(unknown = "ignore")]`), a
 //!    string enum is an enum, an array is `List[T]`, `additionalProperties` a `Map[String, T]`,
 //!    a nullable schema an `Option[T]`;
-//!  - `pub trait Api { fn get_todo(self, id: i64) -> Result[Todo, problem.ApiError] ... }`: one
+//!  - `trait Api { fn get_todo(self, id: i64) -> Result[Todo, problem.ApiError] ... }`: one
 //!    method per operation, taking the path, query and header parameters (typed) and the body,
-//!    and `pub fn register[A: Api](inout svc: openapi.Service, api: A)` that adds every
+//!    and `fn register[A: Api](inout svc: openapi.Service, api: A)` that adds every
 //!    operation to the service, built from the document's own schemas (so lengths, ranges and
 //!    enums are validated before the method is called);
-//!  - `pub type Client` with one method per operation, sending the request and decoding the
+//!  - `type Client` with one method per operation, sending the request and decoding the
 //!    answer (`Result[Todo, Failure]`), a bearer token when the operation is secured.
 //!
 //! Supported: JSON bodies and answers (`application/json`; error answers as problem+json),
@@ -34,12 +34,12 @@ import core.sys
 import std.bytes
 import json
 
-pub type Options = { server: bool, client: bool }
+type Options = { server: bool, client: bool }
 
 /// Generate both the server side and the client.
-pub fn options() -> Options { Options(true, true) }
+fn options() -> Options { Options(true, true) }
 
-type Gen = {
+private type Gen = {
     d: json.Doc,
     types: List[u8],
     names: List[List[u8]],
@@ -50,9 +50,9 @@ type Gen = {
     tmp: i64,
 }
 
-type Param = { name: List[u8], ident: List[u8], loc: List[u8], required: bool, kind: i32, ty: List[u8], schema: u32, desc: List[u8] }
+private type Param = { name: List[u8], ident: List[u8], loc: List[u8], required: bool, kind: i32, ty: List[u8], schema: u32, desc: List[u8] }
 
-type Op = {
+private type Op = {
     ident: List[u8],
     id: List[u8],
     method: List[u8],
@@ -74,29 +74,29 @@ type Op = {
     has_out: bool,
 }
 
-fn lit(s: str) -> List[u8] { sys.lit(s) }
-fn w(inout o: List[u8], s: str) { bytes.append(inout o, sys.lit(s)) }
-fn wb(inout o: List[u8], b: List[u8]) { bytes.append(inout o, b) }
-fn pick(c: bool, a: str, b: str) -> str {
+private fn lit(s: str) -> List[u8] { sys.lit(s) }
+private fn w(inout o: List[u8], s: str) { bytes.append(inout o, sys.lit(s)) }
+private fn wb(inout o: List[u8], b: List[u8]) { bytes.append(inout o, b) }
+private fn pick(c: bool, a: str, b: str) -> str {
     if c { return a }
     b
 }
 
-fn summary_or_desc(op: Op) -> List[u8] {
+private fn summary_or_desc(op: Op) -> List[u8] {
     if op.summary.len() > 0 { return op.summary.copy() }
     op.desc.copy()
 }
 
-fn is(a: List[u8], s: str) -> bool { bytes.eq(a, sys.lit(s)) }
+private fn is(a: List[u8], s: str) -> bool { bytes.eq(a, sys.lit(s)) }
 
-fn fail[T](where: List[u8], msg: str) -> Result[T, List[u8]] {
+private fn fail[T](where: List[u8], msg: str) -> Result[T, List[u8]] {
     let mut m = where.copy()
     w(inout m, ": ")
     w(inout m, msg)
     Err(m)
 }
 
-fn at_(where: List[u8], seg: List[u8]) -> List[u8] {
+private fn at_(where: List[u8], seg: List[u8]) -> List[u8] {
     let mut m = where.copy()
     m.push(47)
     wb(inout m, seg)
@@ -105,19 +105,19 @@ fn at_(where: List[u8], seg: List[u8]) -> List[u8] {
 
 // ---- reading the document
 
-fn fld(d: json.Doc, id: u32, key: str) -> Option[u32] { json.field(d, id, key) }
+private fn fld(d: json.Doc, id: u32, key: str) -> Option[u32] { json.field(d, id, key) }
 
-fn sfld(d: json.Doc, id: u32, key: str) -> Option[List[u8]] { json.as_str(d, json.field(d, id, key)?) }
+private fn sfld(d: json.Doc, id: u32, key: str) -> Option[List[u8]] { json.as_str(d, json.field(d, id, key)?) }
 
-fn ifld(d: json.Doc, id: u32, key: str) -> Option[i64] { json.as_int(d, json.field(d, id, key)?) }
+private fn ifld(d: json.Doc, id: u32, key: str) -> Option[i64] { json.as_int(d, json.field(d, id, key)?) }
 
-fn key_of(d: json.Doc, id: u32, i: u32) -> List[u8] { json.as_str(d, json.key_at(d, id, i).unwrap()).unwrap() }
+private fn key_of(d: json.Doc, id: u32, i: u32) -> List[u8] { json.as_str(d, json.key_at(d, id, i).unwrap()).unwrap() }
 
-fn is_obj(d: json.Doc, id: u32) -> bool { json.kind(d, id) == json.OBJECT }
+private fn is_obj(d: json.Doc, id: u32) -> bool { json.kind(d, id) == json.OBJECT }
 
 /// Follows `$ref`s into the document (`#/components/parameters/Name`); the node itself when
 /// it is not a reference. Err: a reference that isn't local or leads nowhere.
-fn resolve(d: json.Doc, id: u32, where: List[u8]) -> Result[u32, List[u8]] {
+private fn resolve(d: json.Doc, id: u32, where: List[u8]) -> Result[u32, List[u8]] {
     let mut cur = id.copy()
     let mut hops = 0
     while hops < 16 {
@@ -140,7 +140,7 @@ fn resolve(d: json.Doc, id: u32, where: List[u8]) -> Result[u32, List[u8]] {
     fail(where, "references nest too deeply")
 }
 
-fn unescape_ptr(seg: List[u8]) -> List[u8] {
+private fn unescape_ptr(seg: List[u8]) -> List[u8] {
     let mut out: List[u8] = List.new()
     let mut i: usize = 0
     while i < seg.len() {
@@ -156,7 +156,7 @@ fn unescape_ptr(seg: List[u8]) -> List[u8] {
 }
 
 /// "#/components/schemas/Name" -> Some("Name").
-fn schema_ref(d: json.Doc, id: u32) -> Option[List[u8]] {
+private fn schema_ref(d: json.Doc, id: u32) -> Option[List[u8]] {
     let r = sfld(d, id, "$ref")?
     let prefix = lit("#/components/schemas/")
     if !bytes.starts_with(r, prefix) { return None }
@@ -165,25 +165,25 @@ fn schema_ref(d: json.Doc, id: u32) -> Option[List[u8]] {
 
 // ---- names
 
-fn reserved(s: List[u8]) -> bool {
+private fn reserved(s: List[u8]) -> bool {
     for k in ["type", "fn", "let", "mut", "match", "if", "else", "for", "while", "in", "return", "true", "false", "impl", "trait", "import", "pub", "uses", "self", "Self", "as", "break", "continue", "comptime", "attr", "loop", "inout", "const", "enum", "where", "use", "mod", "move", "ref", "static", "struct", "unsafe", "async", "await", "dyn", "extern", "box", "yield", "try", "catch", "defer", "spawn", "main"] {
         if is(s, k) { return true }
     }
     false
 }
 
-fn lower_c(c: u8) -> u8 {
+private fn lower_c(c: u8) -> u8 {
     if c >= 65 && c <= 90 { return c + 32 }
     c
 }
 
-fn upper_c(c: u8) -> u8 {
+private fn upper_c(c: u8) -> u8 {
     if c >= 97 && c <= 122 { return c - 32 }
     c
 }
 
 /// An identifier in snake_case from any text: `listTodos` -> `list_todos`, `x-y` -> `x_y`.
-fn snake(b: List[u8]) -> List[u8] {
+private fn snake(b: List[u8]) -> List[u8] {
     let mut out: List[u8] = List.new()
     for i in 0..b.len() {
         let c = b[i]
@@ -212,7 +212,7 @@ fn snake(b: List[u8]) -> List[u8] {
 }
 
 /// A type name in PascalCase from any text: `list-todos` -> `ListTodos`, `low` -> `Low`.
-fn pascal(b: List[u8]) -> List[u8] {
+private fn pascal(b: List[u8]) -> List[u8] {
     let mut out: List[u8] = List.new()
     let mut up = true
     for c in b {
@@ -234,7 +234,7 @@ fn pascal(b: List[u8]) -> List[u8] {
 
 /// A string literal for generated code: braces doubled (every plain literal interpolates),
 /// quotes and backslashes escaped, control characters as escapes.
-fn quoted(b: List[u8]) -> List[u8] {
+private fn quoted(b: List[u8]) -> List[u8] {
     let mut out: List[u8] = List.new()
     out.push(34)
     for c in b {
@@ -252,7 +252,7 @@ fn quoted(b: List[u8]) -> List[u8] {
     out
 }
 
-fn one_line(b: List[u8]) -> List[u8] {
+private fn one_line(b: List[u8]) -> List[u8] {
     let mut out: List[u8] = List.new()
     for c in b {
         if c == 10 || c == 13 { out.push(32) } else { out.push(c) }
@@ -260,7 +260,7 @@ fn one_line(b: List[u8]) -> List[u8] {
     out
 }
 
-fn fresh(inout g: Gen, base: List[u8]) -> List[u8] {
+private fn fresh(inout g: Gen, base: List[u8]) -> List[u8] {
     let mut name = base.copy()
     let mut n: i64 = 2
     while g.names.contains(name) {
@@ -274,7 +274,7 @@ fn fresh(inout g: Gen, base: List[u8]) -> List[u8] {
 // ---- schemas to types
 
 /// Whether the schema is nullable, and the node that says what is not null.
-fn nullable_inner(d: json.Doc, s: u32) -> (bool, u32) {
+private fn nullable_inner(d: json.Doc, s: u32) -> (bool, u32) {
     match fld(d, s, "anyOf") {
         Some(alts) => {
             if json.len(d, alts) == 2 {
@@ -305,7 +305,7 @@ fn nullable_inner(d: json.Doc, s: u32) -> (bool, u32) {
     (false, s)
 }
 
-fn is_null_schema(d: json.Doc, s: u32) -> bool {
+private fn is_null_schema(d: json.Doc, s: u32) -> bool {
     match sfld(d, s, "type") {
         Some(t) => is(t, "null")
         None => false
@@ -313,7 +313,7 @@ fn is_null_schema(d: json.Doc, s: u32) -> bool {
 }
 
 /// The JSON Schema type name ("string", ...): `type`, or the first non-null of a type array.
-fn kind_of(d: json.Doc, s: u32) -> List[u8] {
+private fn kind_of(d: json.Doc, s: u32) -> List[u8] {
     match fld(d, s, "type") {
         Some(t) => {
             match json.as_str(d, t) {
@@ -330,7 +330,7 @@ fn kind_of(d: json.Doc, s: u32) -> List[u8] {
     List.new()
 }
 
-fn int_type(d: json.Doc, s: u32) -> List[u8] {
+private fn int_type(d: json.Doc, s: u32) -> List[u8] {
     let f = sfld(d, s, "format").unwrap_or(List.new())
     if is(f, "int32") { return lit("i32") }
     if is(f, "uint32") { return lit("u32") }
@@ -338,7 +338,7 @@ fn int_type(d: json.Doc, s: u32) -> List[u8] {
     lit("i64")
 }
 
-fn enum_values(d: json.Doc, s: u32) -> List[List[u8]] {
+private fn enum_values(d: json.Doc, s: u32) -> List[List[u8]] {
     let mut out: List[List[u8]] = List.new()
     match fld(d, s, "enum") {
         Some(e) => {
@@ -355,7 +355,7 @@ fn enum_values(d: json.Doc, s: u32) -> List[List[u8]] {
 }
 
 /// The Eider type for schema `s` (inline objects and enums become types named from `hint`).
-fn ty(inout g: Gen, s: u32, hint: List[u8], where: List[u8]) -> Result[List[u8], List[u8]] {
+private fn ty(inout g: Gen, s: u32, hint: List[u8], where: List[u8]) -> Result[List[u8], List[u8]] {
     let (nl, c) = nullable_inner(g.d, s)
     let inner = ty_core(inout g, c, hint, where)?
     if !nl { return Ok(inner) }
@@ -365,7 +365,7 @@ fn ty(inout g: Gen, s: u32, hint: List[u8], where: List[u8]) -> Result[List[u8],
     Ok(o)
 }
 
-fn ty_core(inout g: Gen, c: u32, hint: List[u8], where: List[u8]) -> Result[List[u8], List[u8]] {
+private fn ty_core(inout g: Gen, c: u32, hint: List[u8], where: List[u8]) -> Result[List[u8], List[u8]] {
     match schema_ref(g.d, c) {
         Some(n) => { return Ok(pascal(n)) }
         None => {}
@@ -427,7 +427,7 @@ fn ty_core(inout g: Gen, c: u32, hint: List[u8], where: List[u8]) -> Result[List
     fail(where, "a schema without a type is not supported")
 }
 
-fn doc_comment(inout o: List[u8], desc: List[u8], indent: str) {
+private fn doc_comment(inout o: List[u8], desc: List[u8], indent: str) {
     if desc.len() == 0 { return }
     w(inout o, indent)
     w(inout o, "/// ")
@@ -435,7 +435,7 @@ fn doc_comment(inout o: List[u8], desc: List[u8], indent: str) {
     o.push(10)
 }
 
-fn define_record(inout g: Gen, name: List[u8], s: u32, where: List[u8]) -> Result[bool, List[u8]] {
+private fn define_record(inout g: Gen, name: List[u8], s: u32, where: List[u8]) -> Result[bool, List[u8]] {
     if g.stack.contains(name) { return fail(where, "recursive schemas are not supported") }
     g.stack.push(name.copy())
     let mut o: List[u8] = List.new()
@@ -449,7 +449,7 @@ fn define_record(inout g: Gen, name: List[u8], s: u32, where: List[u8]) -> Resul
     } else {
         w(inout o, "@[derive(Serialize, Deserialize)]\n")
     }
-    w(inout o, "pub type ")
+    w(inout o, "type ")
     wb(inout o, name)
     w(inout o, " = {{\n")
     let props = fld(g.d, s, "properties").unwrap()
@@ -494,11 +494,11 @@ fn define_record(inout g: Gen, name: List[u8], s: u32, where: List[u8]) -> Resul
     Ok(true)
 }
 
-fn define_enum(inout g: Gen, name: List[u8], s: u32, where: List[u8]) -> Result[bool, List[u8]] {
+private fn define_enum(inout g: Gen, name: List[u8], s: u32, where: List[u8]) -> Result[bool, List[u8]] {
     let mut o: List[u8] = List.new()
     doc_comment(inout o, sfld(g.d, s, "description").unwrap_or(List.new()), "")
     w(inout o, "@[derive(Serialize, Deserialize)]\n")
-    w(inout o, "pub type ")
+    w(inout o, "type ")
     wb(inout o, name)
     w(inout o, " =\n")
     let mut seen: List[List[u8]] = List.new()
@@ -524,7 +524,7 @@ fn define_enum(inout g: Gen, name: List[u8], s: u32, where: List[u8]) -> Result[
 }
 
 /// A component: a record, an enum, or an alias of its type.
-fn define_component(inout g: Gen, name: List[u8], s: u32, where: List[u8]) -> Result[bool, List[u8]] {
+private fn define_component(inout g: Gen, name: List[u8], s: u32, where: List[u8]) -> Result[bool, List[u8]] {
     let (nl, c) = nullable_inner(g.d, s)
     let tn = pascal(name)
     if !nl && schema_ref(g.d, c).is_none() {
@@ -537,7 +537,7 @@ fn define_component(inout g: Gen, name: List[u8], s: u32, where: List[u8]) -> Re
     let t = ty(inout g, s, bytes.concat(tn, lit("Value")), where)?
     let mut o: List[u8] = List.new()
     doc_comment(inout o, sfld(g.d, s, "description").unwrap_or(List.new()), "")
-    w(inout o, "pub type ")
+    w(inout o, "type ")
     wb(inout o, tn)
     w(inout o, " = ")
     wb(inout o, t)
@@ -552,13 +552,13 @@ fn define_component(inout g: Gen, name: List[u8], s: u32, where: List[u8]) -> Re
 // expression overflows the compiler's stack (eider-lang issue filed), and a statement per
 // call reads better in generated code anyway.
 
-fn tmp(inout g: Gen) -> List[u8] {
+private fn tmp(inout g: Gen) -> List[u8] {
     g.tmp += 1
     bytes.concat(lit("t"), bytes.from_i64(g.tmp))
 }
 
 /// `var = var.<call>` at `indent`.
-fn step(inout code: List[u8], indent: str, vr: List[u8], call: List[u8]) {
+private fn step(inout code: List[u8], indent: str, vr: List[u8], call: List[u8]) {
     w(inout code, indent)
     wb(inout code, vr)
     w(inout code, " = ")
@@ -569,7 +569,7 @@ fn step(inout code: List[u8], indent: str, vr: List[u8], call: List[u8]) {
 }
 
 /// `name(arg)`.
-fn call1(name: str, arg: List[u8]) -> List[u8] {
+private fn call1(name: str, arg: List[u8]) -> List[u8] {
     let mut o = lit(name)
     o.push(40)
     wb(inout o, arg)
@@ -578,7 +578,7 @@ fn call1(name: str, arg: List[u8]) -> List[u8] {
 }
 
 /// `name(a, b)`.
-fn call2(name: str, a: List[u8], b: List[u8]) -> List[u8] {
+private fn call2(name: str, a: List[u8], b: List[u8]) -> List[u8] {
     let mut o = lit(name)
     o.push(40)
     wb(inout o, a)
@@ -589,7 +589,7 @@ fn call2(name: str, a: List[u8], b: List[u8]) -> List[u8] {
 }
 
 /// `let mut var = <init>` at `indent`; the variable's name.
-fn decl(inout g: Gen, inout code: List[u8], indent: str, init: List[u8]) -> List[u8] {
+private fn decl(inout g: Gen, inout code: List[u8], indent: str, init: List[u8]) -> List[u8] {
     let v = tmp(inout g)
     w(inout code, indent)
     w(inout code, "let mut ")
@@ -602,7 +602,7 @@ fn decl(inout g: Gen, inout code: List[u8], indent: str, init: List[u8]) -> List
 
 /// Statements (appended to `code`) that build the schema.Schema for `s`; the expression
 /// that is it (a variable, or `ref_x()` for a reference).
-fn sx(inout g: Gen, s: u32, where: List[u8], inout code: List[u8], indent: str) -> Result[List[u8], List[u8]] {
+private fn sx(inout g: Gen, s: u32, where: List[u8], inout code: List[u8], indent: str) -> Result[List[u8], List[u8]] {
     let (nl, c) = nullable_inner(g.d, s)
     let mut v = sx_core(inout g, c, where, inout code, indent)?
     if nl {
@@ -612,7 +612,7 @@ fn sx(inout g: Gen, s: u32, where: List[u8], inout code: List[u8], indent: str) 
     Ok(v)
 }
 
-fn sx_core(inout g: Gen, c: u32, where: List[u8], inout code: List[u8], indent: str) -> Result[List[u8], List[u8]] {
+private fn sx_core(inout g: Gen, c: u32, where: List[u8], inout code: List[u8], indent: str) -> Result[List[u8], List[u8]] {
     match schema_ref(g.d, c) {
         Some(n) => {
             let mut o = lit("ref_")
@@ -717,7 +717,7 @@ fn sx_core(inout g: Gen, c: u32, where: List[u8], inout code: List[u8], indent: 
 
 // ---- operations
 
-fn is_media_json(m: List[u8]) -> bool {
+private fn is_media_json(m: List[u8]) -> bool {
     let semi = bytes.find_byte(m, 59, 0)
     let base = match semi {
         Some(i) => bytes.trim(bytes.slice(m, 0, i))
@@ -727,7 +727,7 @@ fn is_media_json(m: List[u8]) -> bool {
 }
 
 /// The schema node of the `application/json` content of `holder` (a requestBody or response).
-fn json_content(d: json.Doc, holder: u32) -> Option[u32] {
+private fn json_content(d: json.Doc, holder: u32) -> Option[u32] {
     let content = fld(d, holder, "content")?
     for i in 0..json.len(d, content) {
         if is_media_json(key_of(d, content, i)) {
@@ -738,7 +738,7 @@ fn json_content(d: json.Doc, holder: u32) -> Option[u32] {
     None
 }
 
-fn collect_params(inout g: Gen, holder: u32, inout out: List[Param], where: List[u8]) -> Result[bool, List[u8]] {
+private fn collect_params(inout g: Gen, holder: u32, inout out: List[Param], where: List[u8]) -> Result[bool, List[u8]] {
     let ps = match fld(g.d, holder, "parameters") {
         Some(x) => x
         None => { return Ok(true) }
@@ -781,14 +781,14 @@ fn collect_params(inout g: Gen, holder: u32, inout out: List[Param], where: List
     Ok(true)
 }
 
-fn method_ok(m: List[u8]) -> bool {
+private fn method_ok(m: List[u8]) -> bool {
     for k in ["get", "put", "post", "delete", "patch", "head", "options"] {
         if is(m, k) { return true }
     }
     false
 }
 
-fn op_ident(method: List[u8], path: List[u8], id: List[u8]) -> List[u8] {
+private fn op_ident(method: List[u8], path: List[u8], id: List[u8]) -> List[u8] {
     if id.len() > 0 { return snake(id) }
     let mut t = method.copy()
     t.push(32)
@@ -796,7 +796,7 @@ fn op_ident(method: List[u8], path: List[u8], id: List[u8]) -> List[u8] {
     snake(t)
 }
 
-fn bearer_names(d: json.Doc) -> Result[List[List[u8]], List[u8]] {
+private fn bearer_names(d: json.Doc) -> Result[List[List[u8]], List[u8]] {
     let mut out: List[List[u8]] = List.new()
     let comps = match fld(d, d.root, "components") {
         Some(c) => c
@@ -820,13 +820,13 @@ fn bearer_names(d: json.Doc) -> Result[List[List[u8]], List[u8]] {
     Ok(out)
 }
 
-fn http_lower(s: List[u8]) -> List[u8] {
+private fn http_lower(s: List[u8]) -> List[u8] {
     let mut o: List[u8] = List.new()
     for c in s { o.push(lower_c(c)) }
     o
 }
 
-fn security_of(d: json.Doc, holder: u32, schemes: List[List[u8]], where: List[u8]) -> Result[Option[List[List[u8]]], List[u8]] {
+private fn security_of(d: json.Doc, holder: u32, schemes: List[List[u8]], where: List[u8]) -> Result[Option[List[List[u8]]], List[u8]] {
     let sec = match fld(d, holder, "security") {
         Some(x) => x
         None => { return Ok(None) }
@@ -843,7 +843,7 @@ fn security_of(d: json.Doc, holder: u32, schemes: List[List[u8]], where: List[u8
     Ok(Some(out))
 }
 
-fn collect_ops(inout g: Gen, schemes: List[List[u8]]) -> Result[List[Op], List[u8]] {
+private fn collect_ops(inout g: Gen, schemes: List[List[u8]]) -> Result[List[Op], List[u8]] {
     let mut ops: List[Op] = List.new()
     let paths = match fld(g.d, g.d.root, "paths") {
         Some(p) => p
@@ -967,19 +967,19 @@ fn collect_ops(inout g: Gen, schemes: List[List[u8]]) -> Result[List[Op], List[u
     Ok(ops)
 }
 
-fn upper(b: List[u8]) -> List[u8] {
+private fn upper(b: List[u8]) -> List[u8] {
     let mut o: List[u8] = List.new()
     for c in b { o.push(upper_c(c)) }
     o
 }
 
-fn param_type(p: Param) -> List[u8] {
+private fn param_type(p: Param) -> List[u8] {
     if p.required { return p.ty.copy() }
     bytes.concat(lit("Option["), bytes.concat(p.ty, lit("]")))
 }
 
 /// `name: T, ...` for the trait method and the client: the parameters and the body.
-fn arg_list(op: Op) -> List[u8] {
+private fn arg_list(op: Op) -> List[u8] {
     let mut o: List[u8] = List.new()
     for p in op.params {
         w(inout o, ", ")
@@ -994,7 +994,7 @@ fn arg_list(op: Op) -> List[u8] {
     o
 }
 
-fn call_list(op: Op) -> List[u8] {
+private fn call_list(op: Op) -> List[u8] {
     let mut parts: List[List[u8]] = List.new()
     for p in op.params {
         let mut v = lit("p_")
@@ -1006,7 +1006,7 @@ fn call_list(op: Op) -> List[u8] {
 }
 
 /// Statements that build the operation into a variable (one call per statement); its name.
-fn op_builder(inout g: Gen, op: Op, resps: u32, has_resps: bool, inout code: List[u8], indent: str) -> Result[List[u8], List[u8]] {
+private fn op_builder(inout g: Gen, op: Op, resps: u32, has_resps: bool, inout code: List[u8], indent: str) -> Result[List[u8], List[u8]] {
     let where = at_(at_(lit("paths"), op.path), http_lower(op.method))
     let o = decl(inout g, inout code, indent, call2("openapi.op", quoted(upper(op.method)), quoted(op.path)))
     if op.id.len() > 0 { step(inout code, indent, o, call1("operation_id", quoted(op.id))) }
@@ -1084,7 +1084,7 @@ fn op_builder(inout g: Gen, op: Op, resps: u32, has_resps: bool, inout code: Lis
     Ok(o)
 }
 
-fn extract(op: Op, p: Param) -> List[u8] {
+private fn extract(op: Op, p: Param) -> List[u8] {
     let mut o: List[u8] = List.new()
     w(inout o, "        let p_")
     wb(inout o, p.ident)
@@ -1124,10 +1124,10 @@ fn extract(op: Op, p: Param) -> List[u8] {
     o
 }
 
-fn server_code(inout g: Gen, ops: List[Op], names: List[List[u8]], schemes: List[List[u8]], title: List[u8]) -> Result[List[u8], List[u8]] {
+private fn server_code(inout g: Gen, ops: List[Op], names: List[List[u8]], schemes: List[List[u8]], title: List[u8]) -> Result[List[u8], List[u8]] {
     let mut o: List[u8] = List.new()
     w(inout o, "/// The service: one method per operation. `register` adds them all to a service.\n")
-    w(inout o, "pub trait Api {{\n")
+    w(inout o, "trait Api {{\n")
     for op in ops {
         doc_comment(inout o, summary_or_desc(op), "    ")
         w(inout o, "    fn ")
@@ -1139,7 +1139,7 @@ fn server_code(inout g: Gen, ops: List[Op], names: List[List[u8]], schemes: List
         w(inout o, ", problem.ApiError]\n")
     }
     w(inout o, "}}\n\n")
-    w(inout o, "/// A service with the document's title, version and description.\npub fn service() -> openapi.Service {{\n")
+    w(inout o, "/// A service with the document's title, version and description.\nfn service() -> openapi.Service {{\n")
     let info = fld(g.d, g.d.root, "info")
     let t = match info {
         Some(i) => sfld(g.d, i, "title").unwrap_or(lit("API"))
@@ -1170,7 +1170,7 @@ fn server_code(inout g: Gen, ops: List[Op], names: List[List[u8]], schemes: List
     w(inout o, "    svc\n}}\n\n")
     w(inout o, "/// Adds every operation of the document to `svc`, answered by `api`")
     if schemes.len() > 0 { w(inout o, "; `check` gives the principal of a valid bearer token") }
-    w(inout o, ".\npub fn register[A: Api](inout svc: openapi.Service, api: A")
+    w(inout o, ".\nfn register[A: Api](inout svc: openapi.Service, api: A")
     if schemes.len() > 0 { w(inout o, ", check: fn(List[u8]) -> Option[List[u8]]") }
     w(inout o, ") {{\n")
     for s in schemes {
@@ -1234,12 +1234,12 @@ fn server_code(inout g: Gen, ops: List[Op], names: List[List[u8]], schemes: List
     Ok(o)
 }
 
-fn client_code(inout g: Gen, ops: List[Op], schemes: List[List[u8]]) -> List[u8] {
+private fn client_code(inout g: Gen, ops: List[Op], schemes: List[List[u8]]) -> List[u8] {
     let mut o: List[u8] = List.new()
-    w(inout o, "/// Why a call failed: `status` is the answer's (0: no answer, `msg` says why), `body` its body\n/// (usually problem+json).\npub type Failure = {{ status: i32, body: List[u8], msg: String }}\n\n")
-    w(inout o, "/// A client of the service at `addr`. `token` goes in an `Authorization: Bearer` header on\n/// secured operations; every call has `timeout_ms` for the whole exchange.\npub type Client = {{ addr: net.Addr, timeout_ms: i64, token: String }}\n\n")
-    w(inout o, "fn bool_text(b: bool) -> List[u8] {{\n    if b {{ return sys.lit(\"true\") }}\n    sys.lit(\"false\")\n}}\n\n")
-    w(inout o, "pub fn client(addr: net.Addr) -> Client {{ Client(addr, 5000, String.from(\"\")) }}\n\n")
+    w(inout o, "/// Why a call failed: `status` is the answer's (0: no answer, `msg` says why), `body` its body\n/// (usually problem+json).\ntype Failure = {{ status: i32, body: List[u8], msg: String }}\n\n")
+    w(inout o, "/// A client of the service at `addr`. `token` goes in an `Authorization: Bearer` header on\n/// secured operations; every call has `timeout_ms` for the whole exchange.\ntype Client = {{ addr: net.Addr, timeout_ms: i64, token: String }}\n\n")
+    w(inout o, "private fn bool_text(b: bool) -> List[u8] {{\n    if b {{ return sys.lit(\"true\") }}\n    sys.lit(\"false\")\n}}\n\n")
+    w(inout o, "fn client(addr: net.Addr) -> Client {{ Client(addr, 5000, String.from(\"\")) }}\n\n")
     w(inout o, "impl Client {{\n    fn with_token(self, token: String) -> Client {{ Client(self.addr, self.timeout_ms, token) }}\n\n    fn with_timeout_ms(self, ms: i64) -> Client {{ Client(self.addr, ms, self.token.copy()) }}\n")
     for op in ops {
         w(inout o, "\n")
@@ -1364,7 +1364,7 @@ impl Param {
 }
 
 /// An expression for the parameter's value as bytes.
-fn value_bytes(p: Param, v: List[u8]) -> List[u8] {
+private fn value_bytes(p: Param, v: List[u8]) -> List[u8] {
     let mut o: List[u8] = List.new()
     if p.kind == 1 {
         w(inout o, "bytes.from_i64(")
@@ -1383,7 +1383,7 @@ fn value_bytes(p: Param, v: List[u8]) -> List[u8] {
 
 /// The document's schemas as builder functions: `def_x()` the schema of component X,
 /// `ref_x()` a reference to it.
-fn schema_fns(inout g: Gen, names: List[List[u8]]) -> Result[List[u8], List[u8]] {
+private fn schema_fns(inout g: Gen, names: List[List[u8]]) -> Result[List[u8], List[u8]] {
     let mut o: List[u8] = List.new()
     if names.len() == 0 { return Ok(o) }
     let comps = fld(g.d, fld(g.d, g.d.root, "components").unwrap(), "schemas").unwrap()
@@ -1391,13 +1391,13 @@ fn schema_fns(inout g: Gen, names: List[List[u8]]) -> Result[List[u8], List[u8]]
         let s = json.get(g.d, comps, n).unwrap()
         let where = at_(lit("components/schemas"), n)
         let id = snake(n)
-        w(inout o, "fn def_")
+        w(inout o, "private fn def_")
         wb(inout o, id)
         w(inout o, "() -> schema.Schema {{\n")
         let v = sx(inout g, s, where, inout o, "    ")?
         w(inout o, "    ")
         wb(inout o, v)
-        w(inout o, "\n}}\n\nfn ref_")
+        w(inout o, "\n}}\n\nprivate fn ref_")
         wb(inout o, id)
         w(inout o, "() -> schema.Schema {{ schema.ref_to(sys.lit(")
         wb(inout o, quoted(n))
@@ -1410,7 +1410,7 @@ fn schema_fns(inout g: Gen, names: List[List[u8]]) -> Result[List[u8], List[u8]]
 
 /// `<op>_body()` and `<op>_out()`: the schemas of an operation's JSON body and answer, for
 /// leaving out the nulls they do not allow (schema.prune).
-fn op_schema_fns(inout g: Gen, ops: List[Op]) -> Result[List[u8], List[u8]] {
+private fn op_schema_fns(inout g: Gen, ops: List[Op]) -> Result[List[u8], List[u8]] {
     let mut o: List[u8] = List.new()
     for op in ops {
         let where = at_(at_(lit("paths"), op.path), http_lower(op.method))
@@ -1424,9 +1424,9 @@ fn op_schema_fns(inout g: Gen, ops: List[Op]) -> Result[List[u8], List[u8]] {
     Ok(o)
 }
 
-fn schema_fn(inout g: Gen, ident: List[u8], suffix: str, s: u32, where: List[u8]) -> Result[List[u8], List[u8]] {
+private fn schema_fn(inout g: Gen, ident: List[u8], suffix: str, s: u32, where: List[u8]) -> Result[List[u8], List[u8]] {
     let mut o: List[u8] = List.new()
-    w(inout o, "fn ")
+    w(inout o, "private fn ")
     wb(inout o, ident)
     w(inout o, suffix)
     w(inout o, "() -> schema.Schema {{\n")
@@ -1438,7 +1438,7 @@ fn schema_fn(inout g: Gen, ident: List[u8], suffix: str, s: u32, where: List[u8]
 }
 
 /// The names of the component schemas referenced anywhere in node `id`.
-fn refs_in(d: json.Doc, id: u32, inout out: List[List[u8]]) {
+private fn refs_in(d: json.Doc, id: u32, inout out: List[List[u8]]) {
     let k = json.kind(d, id)
     if k == json.ARRAY {
         for i in 0..json.len(d, id) { refs_in(d, json.at(d, id, i).unwrap(), inout out) }
@@ -1453,7 +1453,7 @@ fn refs_in(d: json.Doc, id: u32, inout out: List[List[u8]]) {
 
 /// Err when component `name` refers to itself, directly or through others: the schemas are
 /// built by functions that would never return.
-fn no_cycle(d: json.Doc, comps: u32, name: List[u8], inout path: List[List[u8]]) -> Result[bool, List[u8]] {
+private fn no_cycle(d: json.Doc, comps: u32, name: List[u8], inout path: List[List[u8]]) -> Result[bool, List[u8]] {
     if path.contains(name) { return fail(at_(lit("components/schemas"), name), "recursive schemas are not supported") }
     let node = match json.get(d, comps, name) {
         Some(x) => x
@@ -1468,7 +1468,7 @@ fn no_cycle(d: json.Doc, comps: u32, name: List[u8], inout path: List[List[u8]])
 }
 
 /// Generates the Eider module for the OpenAPI document `spec` (JSON text).
-pub fn generate(spec: List[u8], opts: Options) -> Result[List[u8], List[u8]] {
+fn generate(spec: List[u8], opts: Options) -> Result[List[u8], List[u8]] {
     let d = match json.parse(spec) {
         Ok(x) => x
         Err(e) => { return Err(bytes.concat(lit("the document is not JSON (YAML is not supported): "), json.error_text(e))) }

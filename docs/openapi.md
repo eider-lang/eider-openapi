@@ -134,7 +134,7 @@ end-to-end test compares the served document against it. That golden passes
 ## Typed handlers
 
 ```eider
-pub fn typed[T, U](decode: fn(Input) -> Result[T, problem.ApiError],
+fn typed[T, U](decode: fn(Input) -> Result[T, problem.ApiError],
                    f: fn(T) -> Result[U, problem.ApiError],
                    encode: fn(U) -> List[u8]) -> fn(Input) -> http.Response
 ```
@@ -198,7 +198,7 @@ command line) reads an OpenAPI 3.x document in JSON and writes one module:
 - **types**: a record per object schema (a property that isn't required is an `Option`; names
   that aren't identifiers get `@[serialization(name = ...)]`), an enum per string enum (identical inline
   enums share one type), `List`, `Map[String, T]`, `Option` for nullable;
-- **server**: `pub trait Api` with one method per operation, taking the typed path, query and
+- **server**: `trait Api` with one method per operation, taking the typed path, query and
   header parameters and the body, and returning `Result[Out, problem.ApiError]`;
   `register(inout svc, api)` adds every operation to a service with the document's own schemas
   (so lengths, ranges, enums and `additionalProperties` are validated before the method runs)

@@ -17,14 +17,14 @@ import openapi.schema
 // ---- types
 
 @[derive(Serialize, Deserialize)]
-pub type TodoPriority =
+type TodoPriority =
     | @[serialization(name = "low")] Low
     | @[serialization(name = "normal")] Normal
     | @[serialization(name = "high")] High
 
 /// A thing to do
 @[derive(Serialize, Deserialize)]
-pub type Todo = {
+type Todo = {
     id: i64,
     title: String,
     done: bool,
@@ -34,7 +34,7 @@ pub type Todo = {
 
 /// A new todo (priority defaults to normal)
 @[derive(Serialize, Deserialize)]
-pub type CreateTodoRequest = {
+type CreateTodoRequest = {
     title: String,
     priority: Option[TodoPriority],
     note: Option[String],
@@ -42,7 +42,7 @@ pub type CreateTodoRequest = {
 
 /// The fields to change; a null note removes it
 @[derive(Serialize, Deserialize)]
-pub type UpdateTodoRequest = {
+type UpdateTodoRequest = {
     title: Option[String],
     done: Option[bool],
     priority: Option[TodoPriority],
@@ -51,7 +51,7 @@ pub type UpdateTodoRequest = {
 
 // ---- schemas (from the document, so its lengths, ranges and enums are validated)
 
-fn def_todo() -> schema.Schema {
+private fn def_todo() -> schema.Schema {
     let mut t1 = schema.object()
     let mut t2 = schema.integer()
     t2 = t2.min(1)
@@ -77,14 +77,14 @@ fn def_todo() -> schema.Schema {
     t1
 }
 
-fn ref_todo() -> schema.Schema { schema.ref_to(sys.lit("Todo"), def_todo()) }
+private fn ref_todo() -> schema.Schema { schema.ref_to(sys.lit("Todo"), def_todo()) }
 
-fn list_todos_out() -> schema.Schema {
+private fn list_todos_out() -> schema.Schema {
     let mut t7 = schema.array(ref_todo())
     t7
 }
 
-fn create_todo_body() -> schema.Schema {
+private fn create_todo_body() -> schema.Schema {
     let mut t8 = schema.object()
     let mut t9 = schema.string()
     t9 = t9.min_length(1)
@@ -104,15 +104,15 @@ fn create_todo_body() -> schema.Schema {
     t8
 }
 
-fn create_todo_out() -> schema.Schema {
+private fn create_todo_out() -> schema.Schema {
     ref_todo()
 }
 
-fn get_todo_out() -> schema.Schema {
+private fn get_todo_out() -> schema.Schema {
     ref_todo()
 }
 
-fn update_todo_body() -> schema.Schema {
+private fn update_todo_body() -> schema.Schema {
     let mut t12 = schema.object()
     let mut t13 = schema.string()
     t13 = t13.min_length(1)
@@ -134,14 +134,14 @@ fn update_todo_body() -> schema.Schema {
     t12
 }
 
-fn update_todo_out() -> schema.Schema {
+private fn update_todo_out() -> schema.Schema {
     ref_todo()
 }
 
 // ---- server
 
 /// The service: one method per operation. `register` adds them all to a service.
-pub trait Api {
+trait Api {
     /// List todos
     fn list_todos(self, done: Option[bool], priority: Option[String], limit: Option[i64]) -> Result[List[Todo], problem.ApiError]
     /// Create a todo
@@ -155,14 +155,14 @@ pub trait Api {
 }
 
 /// A service with the document's title, version and description.
-pub fn service() -> openapi.Service {
+fn service() -> openapi.Service {
     let mut svc = openapi.service("Todo API", "1.0.0")
     svc.describe("An example REST service on eider-http and eider-openapi")
     svc
 }
 
 /// Adds every operation of the document to `svc`, answered by `api`; `check` gives the principal of a valid bearer token.
-pub fn register[A: Api](inout svc: openapi.Service, api: A, check: fn(List[u8]) -> Option[List[u8]]) {
+fn register[A: Api](inout svc: openapi.Service, api: A, check: fn(List[u8]) -> Option[List[u8]]) {
     svc.bearer_auth("bearerAuth", check)
     let c_todo = svc.component("Todo", def_todo())
     let mut t17 = openapi.op("GET", "/todos")
@@ -348,18 +348,18 @@ pub fn register[A: Api](inout svc: openapi.Service, api: A, check: fn(List[u8]) 
 
 /// Why a call failed: `status` is the answer's (0: no answer, `msg` says why), `body` its body
 /// (usually problem+json).
-pub type Failure = { status: i32, body: List[u8], msg: String }
+type Failure = { status: i32, body: List[u8], msg: String }
 
 /// A client of the service at `addr`. `token` goes in an `Authorization: Bearer` header on
 /// secured operations; every call has `timeout_ms` for the whole exchange.
-pub type Client = { addr: net.Addr, timeout_ms: i64, token: String }
+type Client = { addr: net.Addr, timeout_ms: i64, token: String }
 
-fn bool_text(b: bool) -> List[u8] {
+private fn bool_text(b: bool) -> List[u8] {
     if b { return sys.lit("true") }
     sys.lit("false")
 }
 
-pub fn client(addr: net.Addr) -> Client { Client(addr, 5000, String.from("")) }
+fn client(addr: net.Addr) -> Client { Client(addr, 5000, String.from("")) }
 
 impl Client {
     fn with_token(self, token: String) -> Client { Client(self.addr, self.timeout_ms, token) }

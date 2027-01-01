@@ -62,13 +62,13 @@ import http.problem
 import openapi
 import openapi.schema
 
-pub type Item = { id: i64, name: List[u8] }
+type Item = { id: i64, name: List[u8] }
 
 type Db = { next: i64, items: Map[i64, Item] }
 
-pub type Store = { st: sync.Lock[Db] }
+type Store = { st: sync.Lock[Db] }
 
-pub fn store() -> Store { Store(sync.lock(Db(1, Map.new()))) }
+fn store() -> Store { Store(sync.lock(Db(1, Map.new()))) }
 
 impl Store {
     fn create(self, name: List[u8]) -> Item {
@@ -113,7 +113,7 @@ components that become `$ref`s.
 
 ```eider,ignore
 /// The service: GET /items/{id}, POST /items, and GET /openapi.json.
-pub fn app(s: Store) -> http.Handler {
+fn app(s: Store) -> http.Handler {
     let mut svc = openapi.service("Items API", "1.0.0")
     let item = svc.component("Item", item_schema())
 
