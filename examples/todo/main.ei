@@ -10,7 +10,6 @@
 // stdout. SIGTERM or SIGINT shuts it down gracefully. Plain HTTP only: put it behind a
 // TLS-terminating proxy to expose it (eider-http's docs/services.md "Security posture").
 
-import core.sys
 import std.bytes
 import std.encoding
 import std.env
@@ -34,13 +33,13 @@ fn port_arg() -> i32 uses io {
     match bytes.parse_u64(a[1]) {
         Some(p) => {
             if p > 65535 {
-                io.errln(sys.lit("todo: the port is 0 to 65535"))
+                io.errln("todo: the port is 0 to 65535".bytes())
                 env.exit(2)
             }
             p as i32
         }
         None => {
-            io.errln(sys.lit("usage: todo [port]"))
+            io.errln("usage: todo [port]".bytes())
             env.exit(2)
             0
         }
@@ -48,14 +47,14 @@ fn port_arg() -> i32 uses io {
 }
 
 fn token() -> List[u8] uses io {
-    match env.get(sys.lit("TODO_TOKEN")) {
+    match env.get("TODO_TOKEN".bytes()) {
         Some(t) => {
             if t.len() > 0 { return t }
         }
         None => {}
     }
     let t = encoding.hex(random.bytes(16).unwrap()).bytes()
-    io.errln(bytes.concat(sys.lit("todo: TODO_TOKEN is not set; the token is "), t))
+    io.errln(bytes.concat("todo: TODO_TOKEN is not set; the token is ".bytes(), t))
     t
 }
 
@@ -69,10 +68,10 @@ fn main() uses io, net, clock, threads {
         }
     }
     let mut table: List[(List[u8], List[u8])] = List.new()
-    table.push((token(), sys.lit("owner")))
+    table.push((token(), "owner".bytes()))
     let parts = todo.Parts(sync.lock(stream.stdout()), metrics.new(), middleware.random_ids().unwrap(), middleware.cors_config().allow_origin("http://localhost:3000"), task.pool(4, 16))
     let h = todo.app(todo.store(), middleware.token_table(table), parts)
-    let mut l = sys.lit("todo: listening on http://")
+    let mut l = "todo: listening on http://".bytes()
     bytes.append(inout l, net.text(srv.addr()))
     io.errln(l)
 

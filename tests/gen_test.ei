@@ -2,12 +2,11 @@
 // small document. The full round trip, a generated service and client served over loopback,
 // is examples/todo_gen.
 
-import core.sys
 import std.bytes
 import std.io
 import openapi.gen
 
-fn lit(s: str) -> List[u8] { sys.lit(s) }
+fn lit(s: str) -> List[u8] { s.bytes() }
 
 fn run(label: str, spec: str) uses io {
     print(label)

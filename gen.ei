@@ -30,7 +30,6 @@
 //! properties nor additionalProperties, other media types, other security schemes, recursive
 //! schemas (a component that refers to itself).
 
-import core.sys
 import std.bytes
 import json
 
@@ -74,8 +73,8 @@ private type Op = {
     has_out: bool,
 }
 
-private fn lit(s: str) -> List[u8] { sys.lit(s) }
-private fn w(inout o: List[u8], s: str) { bytes.append(inout o, sys.lit(s)) }
+private fn lit(s: str) -> List[u8] { s.bytes() }
+private fn w(inout o: List[u8], s: str) { bytes.append(inout o, s.bytes()) }
 private fn wb(inout o: List[u8], b: List[u8]) { bytes.append(inout o, b) }
 private fn pick(c: bool, a: str, b: str) -> str {
     if c { return a }
@@ -87,7 +86,7 @@ private fn summary_or_desc(op: Op) -> List[u8] {
     op.desc.copy()
 }
 
-private fn is(a: List[u8], s: str) -> bool { bytes.eq(a, sys.lit(s)) }
+private fn is(a: List[u8], s: str) -> bool { bytes.eq(a, s.bytes()) }
 
 private fn fail[T](where: List[u8], msg: str) -> Result[T, List[u8]] {
     let mut m = where.copy()
@@ -1238,7 +1237,7 @@ private fn client_code(inout g: Gen, ops: List[Op], schemes: List[List[u8]]) -> 
     let mut o: List[u8] = List.new()
     w(inout o, "/// Why a call failed: `status` is the answer's (0: no answer, `msg` says why), `body` its body\n/// (usually problem+json).\ntype Failure = {{ status: i32, body: List[u8], msg: String }}\n\n")
     w(inout o, "/// A client of the service at `addr`. `token` goes in an `Authorization: Bearer` header on\n/// secured operations; every call has `timeout_ms` for the whole exchange.\ntype Client = {{ addr: net.Addr, timeout_ms: i64, token: String }}\n\n")
-    w(inout o, "private fn bool_text(b: bool) -> List[u8] {{\n    if b {{ return sys.lit(\"true\") }}\n    sys.lit(\"false\")\n}}\n\n")
+    w(inout o, "private fn bool_text(b: bool) -> List[u8] {{\n    if b {{ return \"true\".bytes() }}\n    \"false\".bytes()\n}}\n\n")
     w(inout o, "fn client(addr: net.Addr) -> Client {{ Client(addr, 5000, String.from(\"\")) }}\n\n")
     w(inout o, "impl Client {{\n    fn with_token(self, token: String) -> Client {{ Client(self.addr, self.timeout_ms, token) }}\n\n    fn with_timeout_ms(self, ms: i64) -> Client {{ Client(self.addr, ms, self.token.copy()) }}\n")
     for op in ops {
@@ -1266,9 +1265,9 @@ private fn client_code(inout g: Gen, ops: List[Op], schemes: List[List[u8]]) -> 
                     }
                 }
             } else {
-                w(inout o, "        bytes.append(inout target, http.pct_encode(sys.lit(")
+                w(inout o, "        bytes.append(inout target, http.pct_encode(")
                 wb(inout o, quoted(seg))
-                w(inout o, ")))\n")
+                w(inout o, ".bytes()))\n")
             }
         }
         if bytes.eq(op.path, lit("/")) { w(inout o, "        target.push(47)\n") }
@@ -1279,24 +1278,24 @@ private fn client_code(inout g: Gen, ops: List[Op], schemes: List[List[u8]]) -> 
             if !is(p.loc, "query") { continue }
             if p.required {
                 w(inout o, "        target.push(sep)\n        sep = 38\n")
-                w(inout o, "        bytes.append(inout target, sys.lit(")
+                w(inout o, "        bytes.append(inout target, ")
                 wb(inout o, quoted(p.name_enc()))
-                w(inout o, "))\n        target.push(61)\n        bytes.append(inout target, http.pct_encode(")
+                w(inout o, ".bytes())\n        target.push(61)\n        bytes.append(inout target, http.pct_encode(")
                 wb(inout o, value_bytes(p, p.ident))
                 w(inout o, "))\n")
             } else {
                 w(inout o, "        match ")
                 wb(inout o, p.ident)
-                w(inout o, " {{\n            Some(v) => {{\n                target.push(sep)\n                sep = 38\n                bytes.append(inout target, sys.lit(")
+                w(inout o, " {{\n            Some(v) => {{\n                target.push(sep)\n                sep = 38\n                bytes.append(inout target, ")
                 wb(inout o, quoted(p.name_enc()))
-                w(inout o, "))\n                target.push(61)\n                bytes.append(inout target, http.pct_encode(")
+                w(inout o, ".bytes())\n                target.push(61)\n                bytes.append(inout target, http.pct_encode(")
                 wb(inout o, value_bytes(p, lit("v")))
                 w(inout o, "))\n            }}\n            None => {{}}\n        }}\n")
             }
         }
         w(inout o, "        let mut req = http.request(")
         wb(inout o, quoted(upper(op.method)))
-        w(inout o, ", target)\n        req.set_header(\"Accept\", sys.lit(\"application/json\"))\n")
+        w(inout o, ", target)\n        req.set_header(\"Accept\", \"application/json\".bytes())\n")
         for p in op.params {
             if !is(p.loc, "header") { continue }
             if p.required {
@@ -1318,17 +1317,17 @@ private fn client_code(inout g: Gen, ops: List[Op], schemes: List[List[u8]]) -> 
         if op.has_body {
             if op.body_required {
                 w(inout o, "        let enc = match json.to_bytes(body) {{\n            Ok(b) => b\n            Err(e) => {{ return Err(Failure(0, List.new(), openapi.text(serialization.error_text(e)))) }}\n        }}\n")
-                w(inout o, "        req.set_header(\"Content-Type\", sys.lit(\"application/json\"))\n        req.body = schema.prune(")
+                w(inout o, "        req.set_header(\"Content-Type\", \"application/json\".bytes())\n        req.body = schema.prune(")
                 wb(inout o, op.ident)
                 w(inout o, "_body(), enc)\n")
             } else {
-                w(inout o, "        match body {{\n            Some(b) => {{\n                let enc = match json.to_bytes(b) {{\n                    Ok(x) => x\n                    Err(e) => {{ return Err(Failure(0, List.new(), openapi.text(serialization.error_text(e)))) }}\n                }}\n                req.set_header(\"Content-Type\", sys.lit(\"application/json\"))\n                req.body = schema.prune(")
+                w(inout o, "        match body {{\n            Some(b) => {{\n                let enc = match json.to_bytes(b) {{\n                    Ok(x) => x\n                    Err(e) => {{ return Err(Failure(0, List.new(), openapi.text(serialization.error_text(e)))) }}\n                }}\n                req.set_header(\"Content-Type\", \"application/json\".bytes())\n                req.body = schema.prune(")
                 wb(inout o, op.ident)
                 w(inout o, "_body(), enc)\n            }}\n            None => {{}}\n        }}\n")
             }
         }
         if op.security.len() > 0 {
-            w(inout o, "        if self.token.bytes().len() > 0 {{\n            req.set_header(\"Authorization\", bytes.concat(sys.lit(\"Bearer \"), self.token.bytes()))\n        }}\n")
+            w(inout o, "        if self.token.bytes().len() > 0 {{\n            req.set_header(\"Authorization\", bytes.concat(\"Bearer \".bytes(), self.token.bytes()))\n        }}\n")
         }
         w(inout o, "        let resp = match client.fetch(self.addr, req, time.after_ms(self.timeout_ms)) {{\n            Ok(r) => r\n            Err(e) => {{ return Err(Failure(0, List.new(), e.message)) }}\n        }}\n")
         w(inout o, "        if resp.status < 200 || resp.status >= 300 {{ return Err(Failure(resp.status, resp.body, String.from(\"unexpected status\"))) }}\n")
@@ -1399,9 +1398,9 @@ private fn schema_fns(inout g: Gen, names: List[List[u8]]) -> Result[List[u8], L
         wb(inout o, v)
         w(inout o, "\n}}\n\nprivate fn ref_")
         wb(inout o, id)
-        w(inout o, "() -> schema.Schema {{ schema.ref_to(sys.lit(")
+        w(inout o, "() -> schema.Schema {{ schema.ref_to(")
         wb(inout o, quoted(n))
-        w(inout o, "), def_")
+        w(inout o, ".bytes(), def_")
         wb(inout o, id)
         w(inout o, "()) }}\n\n")
     }
@@ -1529,7 +1528,7 @@ fn generate(spec: List[u8], opts: Options) -> Result[List[u8], List[u8]] {
     w(inout out, ". Do not edit; generate again.\n//\n// Needs eider-openapi, eider-http and eider-json as dependencies of the package")
     w(inout out, pick(opts.client, " (the client also needs http's net, io and clock)", ""))
     w(inout out, ".\n\n")
-    w(inout out, "import core.sys\nimport std.bytes\n")
+    w(inout out, "import std.bytes\n")
     if opts.client { w(inout out, "import std.net\nimport std.time\n") }
     w(inout out, "import std.serialization\nimport json\nimport http\nimport http.problem\n")
     if opts.client { w(inout out, "import http.client\n") }

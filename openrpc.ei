@@ -16,7 +16,6 @@
 //! them). The result is the schema of `R` in the method's `Result[R, E]`; `R` is `Schematic` too.
 //! The schemas are the ones `json_schema()` gives, attributes and `@[check]` rules included.
 
-import core.sys
 import std.bytes
 import json
 import openapi.schema
@@ -44,7 +43,7 @@ private fn obj() -> Obj { Obj(List.new(), List.new()) }
 
 impl Obj {
     fn put(inout self, key: str, v: u32) {
-        self.keys.push(sys.lit(key))
+        self.keys.push(key.bytes())
         self.vals.push(v)
     }
 
@@ -72,11 +71,11 @@ private fn descriptors(inout d: json.Doc, s: schema.Schema) -> u32 {
 }
 
 private fn method(inout d: json.Doc, prefix: str, name: str, params: u32, result: schema.Schema) -> u32 {
-    let mut full = sys.lit(prefix)
+    let mut full = prefix.bytes()
     if full.len() > 0 { full.push(46) }
-    bytes.append(inout full, sys.lit(name))
+    bytes.append(inout full, name.bytes())
     let mut r = obj()
-    r.put("name", json.new_string(inout d, sys.lit("result")))
+    r.put("name", json.new_string(inout d, "result".bytes()))
     r.put("schema", schema.emit(inout d, result))
     let rn = r.done(inout d)
     let mut o = obj()
@@ -103,11 +102,11 @@ fn document[D](title: str, version: str, prefix: str) -> List[u8] {
         }
     }
     let mut info = obj()
-    info.put("title", json.new_string(inout d, sys.lit(title)))
-    info.put("version", json.new_string(inout d, sys.lit(version)))
+    info.put("title", json.new_string(inout d, title.bytes()))
+    info.put("version", json.new_string(inout d, version.bytes()))
     let info_node = info.done(inout d)
     let mut root = obj()
-    root.put("openrpc", json.new_string(inout d, sys.lit(VERSION)))
+    root.put("openrpc", json.new_string(inout d, VERSION.bytes()))
     root.put("info", info_node)
     root.put("methods", json.new_array(inout d, ms))
     let rn = root.done(inout d)

@@ -2,7 +2,6 @@
 //
 // Needs eider-openapi, eider-http and eider-json as dependencies of the package (the client also needs http's net, io and clock).
 
-import core.sys
 import std.bytes
 import std.net
 import std.time
@@ -77,7 +76,7 @@ private fn def_todo() -> schema.Schema {
     t1
 }
 
-private fn ref_todo() -> schema.Schema { schema.ref_to(sys.lit("Todo"), def_todo()) }
+private fn ref_todo() -> schema.Schema { schema.ref_to("Todo".bytes(), def_todo()) }
 
 private fn list_todos_out() -> schema.Schema {
     let mut t7 = schema.array(ref_todo())
@@ -355,8 +354,8 @@ type Failure = { status: i32, body: List[u8], msg: String }
 type Client = { addr: net.Addr, timeout_ms: i64, token: String }
 
 private fn bool_text(b: bool) -> List[u8] {
-    if b { return sys.lit("true") }
-    sys.lit("false")
+    if b { return "true".bytes() }
+    "false".bytes()
 }
 
 fn client(addr: net.Addr) -> Client { Client(addr, 5000, String.from("")) }
@@ -370,13 +369,13 @@ impl Client {
     fn list_todos(self, done: Option[bool], priority: Option[String], limit: Option[i64]) -> Result[List[Todo], Failure] uses net, io, clock {
         let mut target: List[u8] = List.new()
         target.push(47)
-        bytes.append(inout target, http.pct_encode(sys.lit("todos")))
+        bytes.append(inout target, http.pct_encode("todos".bytes()))
         let mut sep: u8 = 63
         match done {
             Some(v) => {
                 target.push(sep)
                 sep = 38
-                bytes.append(inout target, sys.lit("done"))
+                bytes.append(inout target, "done".bytes())
                 target.push(61)
                 bytes.append(inout target, http.pct_encode(bool_text(v)))
             }
@@ -386,7 +385,7 @@ impl Client {
             Some(v) => {
                 target.push(sep)
                 sep = 38
-                bytes.append(inout target, sys.lit("priority"))
+                bytes.append(inout target, "priority".bytes())
                 target.push(61)
                 bytes.append(inout target, http.pct_encode(v.bytes()))
             }
@@ -396,14 +395,14 @@ impl Client {
             Some(v) => {
                 target.push(sep)
                 sep = 38
-                bytes.append(inout target, sys.lit("limit"))
+                bytes.append(inout target, "limit".bytes())
                 target.push(61)
                 bytes.append(inout target, http.pct_encode(bytes.from_i64(v)))
             }
             None => {}
         }
         let mut req = http.request("GET", target)
-        req.set_header("Accept", sys.lit("application/json"))
+        req.set_header("Accept", "application/json".bytes())
         let resp = match client.fetch(self.addr, req, time.after_ms(self.timeout_ms)) {
             Ok(r) => r
             Err(e) => { return Err(Failure(0, List.new(), e.message)) }
@@ -420,17 +419,17 @@ impl Client {
     fn create_todo(self, body: CreateTodoRequest) -> Result[Todo, Failure] uses net, io, clock {
         let mut target: List[u8] = List.new()
         target.push(47)
-        bytes.append(inout target, http.pct_encode(sys.lit("todos")))
+        bytes.append(inout target, http.pct_encode("todos".bytes()))
         let mut req = http.request("POST", target)
-        req.set_header("Accept", sys.lit("application/json"))
+        req.set_header("Accept", "application/json".bytes())
         let enc = match json.to_bytes(body) {
             Ok(b) => b
             Err(e) => { return Err(Failure(0, List.new(), openapi.text(serialization.error_text(e)))) }
         }
-        req.set_header("Content-Type", sys.lit("application/json"))
+        req.set_header("Content-Type", "application/json".bytes())
         req.body = schema.prune(create_todo_body(), enc)
         if self.token.bytes().len() > 0 {
-            req.set_header("Authorization", bytes.concat(sys.lit("Bearer "), self.token.bytes()))
+            req.set_header("Authorization", bytes.concat("Bearer ".bytes(), self.token.bytes()))
         }
         let resp = match client.fetch(self.addr, req, time.after_ms(self.timeout_ms)) {
             Ok(r) => r
@@ -448,11 +447,11 @@ impl Client {
     fn get_todo(self, id: i64) -> Result[Todo, Failure] uses net, io, clock {
         let mut target: List[u8] = List.new()
         target.push(47)
-        bytes.append(inout target, http.pct_encode(sys.lit("todos")))
+        bytes.append(inout target, http.pct_encode("todos".bytes()))
         target.push(47)
         bytes.append(inout target, http.pct_encode(bytes.from_i64(id)))
         let mut req = http.request("GET", target)
-        req.set_header("Accept", sys.lit("application/json"))
+        req.set_header("Accept", "application/json".bytes())
         let resp = match client.fetch(self.addr, req, time.after_ms(self.timeout_ms)) {
             Ok(r) => r
             Err(e) => { return Err(Failure(0, List.new(), e.message)) }
@@ -469,19 +468,19 @@ impl Client {
     fn update_todo(self, id: i64, body: UpdateTodoRequest) -> Result[Todo, Failure] uses net, io, clock {
         let mut target: List[u8] = List.new()
         target.push(47)
-        bytes.append(inout target, http.pct_encode(sys.lit("todos")))
+        bytes.append(inout target, http.pct_encode("todos".bytes()))
         target.push(47)
         bytes.append(inout target, http.pct_encode(bytes.from_i64(id)))
         let mut req = http.request("PATCH", target)
-        req.set_header("Accept", sys.lit("application/json"))
+        req.set_header("Accept", "application/json".bytes())
         let enc = match json.to_bytes(body) {
             Ok(b) => b
             Err(e) => { return Err(Failure(0, List.new(), openapi.text(serialization.error_text(e)))) }
         }
-        req.set_header("Content-Type", sys.lit("application/json"))
+        req.set_header("Content-Type", "application/json".bytes())
         req.body = schema.prune(update_todo_body(), enc)
         if self.token.bytes().len() > 0 {
-            req.set_header("Authorization", bytes.concat(sys.lit("Bearer "), self.token.bytes()))
+            req.set_header("Authorization", bytes.concat("Bearer ".bytes(), self.token.bytes()))
         }
         let resp = match client.fetch(self.addr, req, time.after_ms(self.timeout_ms)) {
             Ok(r) => r
@@ -499,13 +498,13 @@ impl Client {
     fn delete_todo(self, id: i64) -> Result[(), Failure] uses net, io, clock {
         let mut target: List[u8] = List.new()
         target.push(47)
-        bytes.append(inout target, http.pct_encode(sys.lit("todos")))
+        bytes.append(inout target, http.pct_encode("todos".bytes()))
         target.push(47)
         bytes.append(inout target, http.pct_encode(bytes.from_i64(id)))
         let mut req = http.request("DELETE", target)
-        req.set_header("Accept", sys.lit("application/json"))
+        req.set_header("Accept", "application/json".bytes())
         if self.token.bytes().len() > 0 {
-            req.set_header("Authorization", bytes.concat(sys.lit("Bearer "), self.token.bytes()))
+            req.set_header("Authorization", bytes.concat("Bearer ".bytes(), self.token.bytes()))
         }
         let resp = match client.fetch(self.addr, req, time.after_ms(self.timeout_ms)) {
             Ok(r) => r

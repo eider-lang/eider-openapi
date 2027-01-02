@@ -4,7 +4,6 @@
 // registration serves is compared with the original (examples/todo's golden).
 // Regenerate api.ei with scripts/test.sh (it diffs the generator's output against it).
 
-import core.sys
 import std.bytes
 import std.fs
 import std.io
@@ -27,7 +26,7 @@ type Db = { next: i64, items: Map[i64, api.Todo] }
 
 type Svc = { st: sync.Lock[Db] }
 
-fn lit(s: str) -> List[u8] { sys.lit(s) }
+fn lit(s: str) -> List[u8] { s.bytes() }
 
 fn prio_text(p: api.TodoPriority) -> String {
     match p {

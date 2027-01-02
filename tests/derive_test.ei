@@ -1,7 +1,6 @@
 // openapi/derive: schemas derived from types (records, enums, @[json] attributes, nesting) and
 // checked against what json.to_bytes writes for the same values.
 
-import core.sys
 import std.bytes
 import std.io
 import std.serialization
@@ -52,23 +51,23 @@ type Product = {
 
 fn agree(text: str) uses io {
     let s = Product.json_schema()
-    let d = json.parse(sys.lit(text)).unwrap()
+    let d = json.parse(text.bytes()).unwrap()
     let es = schema.validate(s, d)
-    let mut l = sys.lit("schema: ")
-    if es.len() == 0 { bytes.append(inout l, sys.lit("ok")) }
+    let mut l = "schema: ".bytes()
+    if es.len() == 0 { bytes.append(inout l, "ok".bytes()) }
     for i in 0..es.len() {
-        if i > 0 { bytes.append(inout l, sys.lit("; ")) }
+        if i > 0 { bytes.append(inout l, "; ".bytes()) }
         bytes.append(inout l, es[i].name)
         l.push(32)
         bytes.append(inout l, es[i].detail)
     }
     io.outln(l)
-    let r: Result[Product, serialization.Error] = json.from_bytes(sys.lit(text))
+    let r: Result[Product, serialization.Error] = json.from_bytes(text.bytes())
     match r {
         Ok(_) => print("decoder: ok")
         Err(e) => {
-            let mut m = sys.lit("decoder: ")
-            bytes.append(inout m, bytes.join(serialization.messages(e), sys.lit("; ")))
+            let mut m = "decoder: ".bytes()
+            bytes.append(inout m, bytes.join(serialization.messages(e), "; ".bytes()))
             io.outln(m)
         }
     }
@@ -95,13 +94,13 @@ fn valid[T: serialization.Serialize](s: schema.Schema, x: T) uses io {
 }
 
 fn check(s: schema.Schema, text: str) uses io {
-    let mut l = sys.lit(text)
-    bytes.append(inout l, sys.lit(" -> "))
-    let d = json.parse(sys.lit(text)).unwrap()
+    let mut l = text.bytes()
+    bytes.append(inout l, " -> ".bytes())
+    let d = json.parse(text.bytes()).unwrap()
     let es = schema.validate(s, d)
-    if es.len() == 0 { bytes.append(inout l, sys.lit("ok")) }
+    if es.len() == 0 { bytes.append(inout l, "ok".bytes()) }
     for i in 0..es.len() {
-        if i > 0 { bytes.append(inout l, sys.lit("; ")) }
+        if i > 0 { bytes.append(inout l, "; ".bytes()) }
         bytes.append(inout l, json.quote(es[i].name))
         l.push(32)
         bytes.append(inout l, es[i].detail)

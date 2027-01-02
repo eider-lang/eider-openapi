@@ -3,7 +3,6 @@
 // (400 problem+json listing every error, 415, 413, 401 for secured operations), typed
 // handlers, and the pretty printer. Handlers are called directly (no sockets).
 
-import core.sys
 import std.bytes
 import std.io
 import json
@@ -12,7 +11,7 @@ import http.problem
 import openapi
 import openapi.schema
 
-fn lit(s: str) -> List[u8] { sys.lit(s) }
+fn lit(s: str) -> List[u8] { s.bytes() }
 
 fn show(r: http.Response) uses io {
     let mut l = bytes.from_u64(r.status as u64)

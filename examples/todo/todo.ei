@@ -17,7 +17,6 @@
 // The store is a Map behind a sync.Lock shared by every worker: each operation is one
 // critical section (`modify`, which changes the store in place).
 
-import core.sys
 import std.bytes
 import std.sort
 import std.stream
@@ -157,7 +156,7 @@ private fn todos_json(ts: List[Todo]) -> List[u8] {
 }
 
 private fn decode_new(i: openapi.Input) -> Result[NewTodo, problem.ApiError] {
-    Ok(NewTodo(i.str("title")?, i.opt_str("priority").unwrap_or(sys.lit("normal")), i.opt_str("note")))
+    Ok(NewTodo(i.str("title")?, i.opt_str("priority").unwrap_or("normal".bytes()), i.opt_str("note")))
 }
 
 private fn decode_patch(i: openapi.Input) -> Result[(i64, Patch), problem.ApiError] {
@@ -173,7 +172,7 @@ private fn decode_filter(i: openapi.Input) -> Result[Filter, problem.ApiError] {
 private fn decode_id(i: openapi.Input) -> Result[i64, problem.ApiError] { i.path_int("id") }
 
 private fn no_todo(id: i64) -> problem.ApiError {
-    let mut d = sys.lit("there is no todo ")
+    let mut d = "there is no todo ".bytes()
     bytes.append(inout d, bytes.from_i64(id))
     problem.with_detail(404, d)
 }

@@ -24,7 +24,6 @@
 //! generate from T and U, together with their schemas (docs/openapi.md); until then the
 //! decoder, the encoder and the schema are written by hand next to each other.
 
-import core.sys
 import std.bytes
 import std.serialization
 import json
@@ -60,10 +59,10 @@ type Op = {
 
 /// An operation on `path` (an OpenAPI path template: `/todos/{id}`).
 fn op(method: str, path: str) -> Op {
-    Op(sys.lit(method), sys.lit(path), List.new(), List.new(), List.new(), List.new(), List.new(), List.new(), false, List.new(), List.new(), List.new(), 0)
+    Op(method.bytes(), path.bytes(), List.new(), List.new(), List.new(), List.new(), List.new(), List.new(), false, List.new(), List.new(), List.new(), 0)
 }
 
-private fn problem_ref() -> schema.Schema { schema.ref_to(sys.lit("Problem"), problem_schema()) }
+private fn problem_ref() -> schema.Schema { schema.ref_to("Problem".bytes(), problem_schema()) }
 
 /// The schema of an RFC 9457 problem as this package writes it.
 fn problem_schema() -> schema.Schema {
@@ -80,31 +79,31 @@ fn problem_schema() -> schema.Schema {
 impl Op {
     fn operation_id(self, id: str) -> Op {
         let mut o = self.copy()
-        o.operation_id = sys.lit(id)
+        o.operation_id = id.bytes()
         o
     }
 
     fn summary(self, s: str) -> Op {
         let mut o = self.copy()
-        o.summary = sys.lit(s)
+        o.summary = s.bytes()
         o
     }
 
     fn describe(self, s: str) -> Op {
         let mut o = self.copy()
-        o.desc = sys.lit(s)
+        o.desc = s.bytes()
         o
     }
 
     fn tag(self, t: str) -> Op {
         let mut o = self.copy()
-        o.tags.push(sys.lit(t))
+        o.tags.push(t.bytes())
         o
     }
 
     fn param(self, loc: str, name: str, required: bool, s: schema.Schema, desc: str) -> Op {
         let mut o = self.copy()
-        o.params.push(Param(sys.lit(name), sys.lit(loc), required, s, sys.lit(desc)))
+        o.params.push(Param(name.bytes(), loc.bytes(), required, s, desc.bytes()))
         o
     }
 
@@ -126,7 +125,7 @@ impl Op {
         o.body = List.new()
         o.body.push(s)
         o.body_required = true
-        o.body_desc = sys.lit(desc)
+        o.body_desc = desc.bytes()
         o
     }
 
@@ -149,14 +148,14 @@ impl Op {
         let mut o = self.copy()
         let mut one: List[schema.Schema] = List.new()
         one.push(s)
-        o.responses.push(Resp(status, sys.lit(desc), sys.lit("application/json"), one))
+        o.responses.push(Resp(status, desc.bytes(), "application/json".bytes(), one))
         o
     }
 
     /// A response without a body (204, ...).
     fn returns_empty(self, status: i32, desc: str) -> Op {
         let mut o = self.copy()
-        o.responses.push(Resp(status, sys.lit(desc), List.new(), List.new()))
+        o.responses.push(Resp(status, desc.bytes(), List.new(), List.new()))
         o
     }
 
@@ -165,14 +164,14 @@ impl Op {
         let mut o = self.copy()
         let mut one: List[schema.Schema] = List.new()
         one.push(problem_ref())
-        o.responses.push(Resp(status, sys.lit(desc), sys.lit(problem.MEDIA), one))
+        o.responses.push(Resp(status, desc.bytes(), problem.MEDIA.bytes(), one))
         o
     }
 
     /// Requires the security scheme `name` (registered with `Service.bearer_auth`).
     fn secured(self, name: str) -> Op {
         let mut o = self.copy()
-        o.security.push(sys.lit(name))
+        o.security.push(name.bytes())
         o
     }
 
@@ -211,14 +210,14 @@ fn pattern(path: List[u8]) -> List[u8] {
     let mut out: List[List[u8]] = List.new()
     for seg in bytes.split(path, 47) {
         if seg.len() > 0 && seg[0] == 123 {
-            let mut p = sys.lit(":")
+            let mut p = ":".bytes()
             bytes.append(inout p, bytes.slice(seg, 1, seg.len() - 1))
             out.push(p)
         } else {
             out.push(seg)
         }
     }
-    bytes.join(out, sys.lit("/"))
+    bytes.join(out, "/".bytes())
 }
 
 /// Panics when the operation's path parameters and its template disagree, or an operation
@@ -228,13 +227,13 @@ private fn check_op(o: Op) {
     for n in names {
         let mut found = false
         for p in o.params {
-            if bytes.eq(p.loc, sys.lit("path")) && bytes.eq(p.name, n) { found = true }
+            if bytes.eq(p.loc, "path".bytes()) && bytes.eq(p.name, n) { found = true }
         }
         if !found { panic(r"openapi: a {name} in the path has no path_param") }
     }
     for i in 0..o.params.len() {
         let p = o.params[i]
-        if bytes.eq(p.loc, sys.lit("path")) {
+        if bytes.eq(p.loc, "path".bytes()) {
             let mut found = false
             for n in names {
                 if bytes.eq(n, p.name) { found = true }
@@ -258,10 +257,10 @@ fn text(b: List[u8]) -> String { String.from_bytes(b).unwrap_or(String.from(""))
 type Input = { req: http.Request, doc: json.Doc, has_body: bool, status: i32 }
 
 private fn missing(what: str, name: str) -> problem.ApiError {
-    let mut d = sys.lit(what)
-    bytes.append(inout d, sys.lit(" "))
-    bytes.append(inout d, sys.lit(name))
-    bytes.append(inout d, sys.lit(" is missing or invalid"))
+    let mut d = what.bytes()
+    bytes.append(inout d, " ".bytes())
+    bytes.append(inout d, name.bytes())
+    bytes.append(inout d, " is missing or invalid".bytes())
     problem.with_detail(400, d)
 }
 
@@ -286,8 +285,8 @@ impl Input {
     fn query_bool(self, name: str) -> Result[Option[bool], problem.ApiError] {
         match self.req.query_param(name) {
             Some(v) => {
-                if bytes.eq(v, sys.lit("true")) { return Ok(Some(true)) }
-                if bytes.eq(v, sys.lit("false")) { return Ok(Some(false)) }
+                if bytes.eq(v, "true".bytes()) { return Ok(Some(true)) }
+                if bytes.eq(v, "false".bytes()) { return Ok(Some(false)) }
                 Err(missing("query parameter", name))
             }
             None => Ok(None)
@@ -346,7 +345,7 @@ impl Input {
 
     /// Header `name` as text, None when absent.
     fn header_text(self, name: str) -> Option[String] {
-        match http.find(self.req.headers, sys.lit(name)) {
+        match http.find(self.req.headers, name.bytes()) {
             Some(v) => Some(text(v))
             None => None
         }
@@ -362,8 +361,8 @@ impl Input {
 // ---- validation
 
 private fn param_value(req: http.Request, p: Param) -> Option[List[u8]] {
-    if bytes.eq(p.loc, sys.lit("path")) { return http.find(req.params, p.name) }
-    if bytes.eq(p.loc, sys.lit("header")) { return http.find(req.headers, p.name) }
+    if bytes.eq(p.loc, "path".bytes()) { return http.find(req.params, p.name) }
+    if bytes.eq(p.loc, "header".bytes()) { return http.find(req.headers, p.name) }
     http.query_value(req.query, p.name)
 }
 
@@ -379,7 +378,7 @@ fn validate(o: Op, req: http.Request) -> Result[Input, problem.ApiError] {
                 }
             }
             None => {
-                if p.required { errs.push(problem.FieldError(p.loc, p.name, sys.lit("is required"))) }
+                if p.required { errs.push(problem.FieldError(p.loc, p.name, "is required".bytes())) }
             }
         }
     }
@@ -387,8 +386,8 @@ fn validate(o: Op, req: http.Request) -> Result[Input, problem.ApiError] {
     let mut has_body = false
     if o.body.len() > 0 {
         if req.body.len() == 0 {
-            if o.body_required { errs.push(problem.FieldError(sys.lit("body"), sys.lit("#"), sys.lit("a JSON body is required"))) }
-        } else if !bytes.eq(req.content_type(), sys.lit("application/json")) {
+            if o.body_required { errs.push(problem.FieldError("body".bytes(), "#".bytes(), "a JSON body is required".bytes())) }
+        } else if !bytes.eq(req.content_type(), "application/json".bytes()) {
             return Err(problem.new(415, "the body must be application/json"))
         } else {
             match json.parse(req.body) {
@@ -397,7 +396,7 @@ fn validate(o: Op, req: http.Request) -> Result[Input, problem.ApiError] {
                     doc = d
                     has_body = true
                 }
-                Err(e) => { errs.push(problem.FieldError(sys.lit("body"), sys.lit("#"), bytes.concat(sys.lit("is not JSON: "), json.error_text(e)))) }
+                Err(e) => { errs.push(problem.FieldError("body".bytes(), "#".bytes(), bytes.concat("is not JSON: ".bytes(), json.error_text(e)))) }
             }
         }
     }
@@ -444,7 +443,7 @@ fn typed[T, U](decode: fn(Input) -> Result[T, problem.ApiError], f: fn(T) -> Res
 
 /// The JSON pointer of a decoder path: `lines[0].sku` is `#/lines/0/sku`.
 private fn pointer(path: List[u8]) -> List[u8] {
-    let mut out = sys.lit("#")
+    let mut out = "#".bytes()
     if path.len() == 0 { return out }
     out.push(47)
     for c in path {
@@ -462,7 +461,7 @@ private fn pointer(path: List[u8]) -> List[u8] {
 private fn decode_failed(e: serialization.Error) -> problem.ApiError {
     let mut p = problem.bad_request("the request does not match the API description")
     for x in serialization.errors(e) {
-        p.errors.push(problem.FieldError(sys.lit("body"), pointer(x.path), x.msg))
+        p.errors.push(problem.FieldError("body".bytes(), pointer(x.path), x.msg))
     }
     p
 }
@@ -532,41 +531,41 @@ fn json_out[U: serialization.Serialize](f: fn(Input) -> Result[U, problem.ApiErr
 fn check_response(svc: Service, method: str, path: str, resp: http.Response) -> List[problem.FieldError] {
     let mut errs: List[problem.FieldError] = List.new()
     for o in svc.ops {
-        if bytes.eq(o.method, sys.lit(method)) && bytes.eq(o.path, sys.lit(path)) {
+        if bytes.eq(o.method, method.bytes()) && bytes.eq(o.path, path.bytes()) {
             for r in o.responses {
                 if r.status == resp.status {
                     if r.schema.len() == 0 {
-                        if resp.body.len() > 0 { errs.push(problem.FieldError(sys.lit("body"), sys.lit("#"), sys.lit("the response declares no body"))) }
+                        if resp.body.len() > 0 { errs.push(problem.FieldError("body".bytes(), "#".bytes(), "the response declares no body".bytes())) }
                         return errs
                     }
                     let mut ct: List[u8] = List.new()
-                    match http.find(resp.headers, sys.lit("content-type")) {
+                    match http.find(resp.headers, "content-type".bytes()) {
                         Some(v) => { ct = http.media_type(v) }
                         None => {}
                     }
                     if !bytes.eq(ct, r.media) {
-                        let mut m = sys.lit("content-type is not ")
+                        let mut m = "content-type is not ".bytes()
                         bytes.append(inout m, r.media)
-                        errs.push(problem.FieldError(sys.lit("header"), sys.lit("content-type"), m))
+                        errs.push(problem.FieldError("header".bytes(), "content-type".bytes(), m))
                         return errs
                     }
                     match json.parse(resp.body) {
                         Ok(d) => { return schema.validate(r.schema[0], d) }
                         Err(e) => {
-                            errs.push(problem.FieldError(sys.lit("body"), sys.lit("#"), bytes.concat(sys.lit("is not JSON: "), json.error_text(e))))
+                            errs.push(problem.FieldError("body".bytes(), "#".bytes(), bytes.concat("is not JSON: ".bytes(), json.error_text(e))))
                             return errs
                         }
                     }
                 }
             }
-            let mut m = sys.lit("status ")
+            let mut m = "status ".bytes()
             bytes.append(inout m, bytes.from_i64(resp.status as i64))
-            bytes.append(inout m, sys.lit(" is not declared"))
-            errs.push(problem.FieldError(sys.lit("status"), sys.lit("#"), m))
+            bytes.append(inout m, " is not declared".bytes())
+            errs.push(problem.FieldError("status".bytes(), "#".bytes(), m))
             return errs
         }
     }
-    errs.push(problem.FieldError(sys.lit("operation"), sys.lit("#"), sys.lit("no such operation")))
+    errs.push(problem.FieldError("operation".bytes(), "#".bytes(), "no such operation".bytes()))
     errs
 }
 
@@ -581,13 +580,13 @@ fn no_output(b: bool) -> List[u8] { List.new() }
 /// A JSON object written member by member: `openapi.obj().int("id", 1).str("title", t).done()`.
 type Obj = { out: List[u8], n: usize }
 
-fn obj() -> Obj { Obj(sys.lit(r"{"), 0) }
+fn obj() -> Obj { Obj(r"{".bytes(), 0) }
 
 impl Obj {
     fn key(self, k: str) -> Obj {
         let mut o = self.copy()
         if o.n > 0 { o.out.push(44) }
-        json.quote_into(inout o.out, sys.lit(k))
+        json.quote_into(inout o.out, k.bytes())
         o.out.push(58)
         o.n += 1
         o
@@ -603,10 +602,10 @@ impl Obj {
     fn str(self, k: str, v: List[u8]) -> Obj { self.raw(k, json.quote(v)) }
     fn int(self, k: str, v: i64) -> Obj { self.raw(k, bytes.from_i64(v)) }
     fn bool(self, k: str, v: bool) -> Obj {
-        let t = if v { sys.lit("true") } else { sys.lit("false") }
+        let t = if v { "true".bytes() } else { "false".bytes() }
         self.raw(k, t)
     }
-    fn nothing(self, k: str) -> Obj { self.raw(k, sys.lit("null")) }
+    fn nothing(self, k: str) -> Obj { self.raw(k, "null".bytes()) }
 
     /// A string member, or null.
     fn opt_str(self, k: str, v: Option[List[u8]]) -> Obj {
@@ -625,8 +624,8 @@ impl Obj {
 
 /// A JSON array of JSON texts.
 fn arr(items: List[List[u8]]) -> List[u8] {
-    let mut out = sys.lit("[")
-    bytes.append(inout out, bytes.join(items, sys.lit(",")))
+    let mut out = "[".bytes()
+    bytes.append(inout out, bytes.join(items, ",".bytes()))
     out.push(93)
     out
 }
@@ -649,14 +648,14 @@ type Service = {
 }
 
 fn service(title: str, version: str) -> Service {
-    Service(sys.lit(title), sys.lit(version), List.new(), List.new(), List.new(), List.new(), router.new(), sys.lit("/openapi.json"))
+    Service(title.bytes(), version.bytes(), List.new(), List.new(), List.new(), List.new(), router.new(), "/openapi.json".bytes())
 }
 
 private fn str_node(inout d: json.Doc, s: List[u8]) -> u32 { json.new_string(inout d, s) }
 
 private fn content(inout d: json.Doc, media: List[u8], s: schema.Schema) -> u32 {
     let mut sk: List[List[u8]] = List.new()
-    sk.push(sys.lit("schema"))
+    sk.push("schema".bytes())
     let mut sv: List[u32] = List.new()
     sv.push(schema.emit(inout d, s))
     let media_obj = json.new_object(inout d, sk, sv)
@@ -670,16 +669,16 @@ private fn content(inout d: json.Doc, media: List[u8], s: schema.Schema) -> u32 
 private fn lower_method(m: List[u8]) -> List[u8] { http.lower(m) }
 
 impl Service {
-    fn describe(inout self, text: str) { self.desc = sys.lit(text) }
+    fn describe(inout self, text: str) { self.desc = text.bytes() }
 
     /// Where the document is served (default `/openapi.json`).
-    fn serve_doc_at(inout self, path: str) { self.doc_path = sys.lit(path) }
+    fn serve_doc_at(inout self, path: str) { self.doc_path = path.bytes() }
 
     /// Registers schema `name` under components/schemas; returns a reference to it (use the
     /// reference in operations and other schemas).
     fn component(inout self, name: str, s: schema.Schema) -> schema.Schema {
-        let n = sys.lit(name)
-        if bytes.eq(n, sys.lit("Problem")) { panic("openapi: the component Problem is the package's own (problem+json)") }
+        let n = name.bytes()
+        if bytes.eq(n, "Problem".bytes()) { panic("openapi: the component Problem is the package's own (problem+json)") }
         for c in self.components {
             if bytes.eq(c.name, n) { panic("openapi: a component is registered twice") }
         }
@@ -690,7 +689,7 @@ impl Service {
     /// Registers the HTTP bearer scheme `name`: operations that are `secured(name)` run behind
     /// `middleware.bearer(realm, check, ...)` (`check` gives the principal of a valid token).
     fn bearer_auth(inout self, name: str, check: fn(List[u8]) -> Option[List[u8]]) {
-        self.schemes.push(Scheme(sys.lit(name), sys.lit("bearer"), check))
+        self.schemes.push(Scheme(name.bytes(), "bearer".bytes(), check))
     }
 
     /// Adds operation `o`, answered by `h` after validation (see the module comment).
@@ -751,19 +750,19 @@ impl Service {
         let mut d = json.new_doc()
         let mut ks: List[List[u8]] = List.new()
         let mut vs: List[u32] = List.new()
-        ks.push(sys.lit("openapi"))
-        vs.push(str_node(inout d, sys.lit("3.1.0")))
+        ks.push("openapi".bytes())
+        vs.push(str_node(inout d, "3.1.0".bytes()))
         let mut ik: List[List[u8]] = List.new()
         let mut iv: List[u32] = List.new()
-        ik.push(sys.lit("title"))
+        ik.push("title".bytes())
         iv.push(str_node(inout d, self.title))
-        ik.push(sys.lit("version"))
+        ik.push("version".bytes())
         iv.push(str_node(inout d, self.version))
         if self.desc.len() > 0 {
-            ik.push(sys.lit("description"))
+            ik.push("description".bytes())
             iv.push(str_node(inout d, self.desc))
         }
-        ks.push(sys.lit("info"))
+        ks.push("info".bytes())
         vs.push(json.new_object(inout d, ik, iv))
         // paths, in the order they were first used; operations in the order added
         let mut paths: List[List[u8]] = List.new()
@@ -788,7 +787,7 @@ impl Service {
             pk.push(p)
             pv.push(json.new_object(inout d, mk, mv))
         }
-        ks.push(sys.lit("paths"))
+        ks.push("paths".bytes())
         vs.push(json.new_object(inout d, pk, pv))
         // components: the registered schemas, Problem, the security schemes
         let mut ck: List[List[u8]] = List.new()
@@ -799,9 +798,9 @@ impl Service {
             sk.push(c.name)
             sv.push(schema.emit(inout d, c.schema))
         }
-        sk.push(sys.lit("Problem"))
+        sk.push("Problem".bytes())
         sv.push(schema.emit(inout d, problem_schema()))
-        ck.push(sys.lit("schemas"))
+        ck.push("schemas".bytes())
         cv.push(json.new_object(inout d, sk, sv))
         if self.schemes.len() > 0 {
             let mut xk: List[List[u8]] = List.new()
@@ -809,17 +808,17 @@ impl Service {
             for s in self.schemes {
                 let mut ak: List[List[u8]] = List.new()
                 let mut av: List[u32] = List.new()
-                ak.push(sys.lit("type"))
-                av.push(str_node(inout d, sys.lit("http")))
-                ak.push(sys.lit("scheme"))
+                ak.push("type".bytes())
+                av.push(str_node(inout d, "http".bytes()))
+                ak.push("scheme".bytes())
                 av.push(str_node(inout d, s.kind))
                 xk.push(s.name)
                 xv.push(json.new_object(inout d, ak, av))
             }
-            ck.push(sys.lit("securitySchemes"))
+            ck.push("securitySchemes".bytes())
             cv.push(json.new_object(inout d, xk, xv))
         }
-        ks.push(sys.lit("components"))
+        ks.push("components".bytes())
         vs.push(json.new_object(inout d, ck, cv))
         d.root = json.new_object(inout d, ks, vs)
         d
@@ -836,7 +835,7 @@ impl Service {
     fn handler(self) -> http.Handler {
         let doc = self.document_json()
         let mut r = self.r.copy()
-        r.route_bytes(sys.lit("GET"), self.doc_path, |q: http.Request| -> http.Response { http.json_response(200, doc) })
+        r.route_bytes("GET".bytes(), self.doc_path, |q: http.Request| -> http.Response { http.json_response(200, doc) })
         router.handler(r)
     }
 }
@@ -847,19 +846,19 @@ private fn emit_op(inout d: json.Doc, o: Op) -> u32 {
     if o.tags.len() > 0 {
         let mut ts: List[u32] = List.new()
         for t in o.tags { ts.push(str_node(inout d, t)) }
-        ks.push(sys.lit("tags"))
+        ks.push("tags".bytes())
         vs.push(json.new_array(inout d, ts))
     }
     if o.summary.len() > 0 {
-        ks.push(sys.lit("summary"))
+        ks.push("summary".bytes())
         vs.push(str_node(inout d, o.summary))
     }
     if o.desc.len() > 0 {
-        ks.push(sys.lit("description"))
+        ks.push("description".bytes())
         vs.push(str_node(inout d, o.desc))
     }
     if o.operation_id.len() > 0 {
-        ks.push(sys.lit("operationId"))
+        ks.push("operationId".bytes())
         vs.push(str_node(inout d, o.operation_id))
     }
     if o.params.len() > 0 {
@@ -867,35 +866,35 @@ private fn emit_op(inout d: json.Doc, o: Op) -> u32 {
         for p in o.params {
             let mut pk: List[List[u8]] = List.new()
             let mut pv: List[u32] = List.new()
-            pk.push(sys.lit("name"))
+            pk.push("name".bytes())
             pv.push(str_node(inout d, p.name))
-            pk.push(sys.lit("in"))
+            pk.push("in".bytes())
             pv.push(str_node(inout d, p.loc))
             if p.desc.len() > 0 {
-                pk.push(sys.lit("description"))
+                pk.push("description".bytes())
                 pv.push(str_node(inout d, p.desc))
             }
-            pk.push(sys.lit("required"))
+            pk.push("required".bytes())
             pv.push(json.new_bool(inout d, p.required))
-            pk.push(sys.lit("schema"))
+            pk.push("schema".bytes())
             pv.push(schema.emit(inout d, p.schema))
             ps.push(json.new_object(inout d, pk, pv))
         }
-        ks.push(sys.lit("parameters"))
+        ks.push("parameters".bytes())
         vs.push(json.new_array(inout d, ps))
     }
     if o.body.len() > 0 {
         let mut bk: List[List[u8]] = List.new()
         let mut bv: List[u32] = List.new()
         if o.body_desc.len() > 0 {
-            bk.push(sys.lit("description"))
+            bk.push("description".bytes())
             bv.push(str_node(inout d, o.body_desc))
         }
-        bk.push(sys.lit("required"))
+        bk.push("required".bytes())
         bv.push(json.new_bool(inout d, o.body_required))
-        bk.push(sys.lit("content"))
-        bv.push(content(inout d, sys.lit("application/json"), o.body[0]))
-        ks.push(sys.lit("requestBody"))
+        bk.push("content".bytes())
+        bv.push(content(inout d, "application/json".bytes(), o.body[0]))
+        ks.push("requestBody".bytes())
         vs.push(json.new_object(inout d, bk, bv))
     }
     // responses by status, ascending
@@ -918,16 +917,16 @@ private fn emit_op(inout d: json.Doc, o: Op) -> u32 {
         done.push(r.status)
         let mut ek: List[List[u8]] = List.new()
         let mut ev: List[u32] = List.new()
-        ek.push(sys.lit("description"))
+        ek.push("description".bytes())
         ev.push(str_node(inout d, r.desc))
         if r.schema.len() > 0 {
-            ek.push(sys.lit("content"))
+            ek.push("content".bytes())
             ev.push(content(inout d, r.media, r.schema[0]))
         }
         rk.push(bytes.from_i64(r.status as i64))
         rv.push(json.new_object(inout d, ek, ev))
     }
-    ks.push(sys.lit("responses"))
+    ks.push("responses".bytes())
     vs.push(json.new_object(inout d, rk, rv))
     if o.security.len() > 0 {
         let mut ss: List[u32] = List.new()
@@ -938,7 +937,7 @@ private fn emit_op(inout d: json.Doc, o: Op) -> u32 {
             none.push(json.new_array(inout d, List.new()))
             ss.push(json.new_object(inout d, one, none))
         }
-        ks.push(sys.lit("security"))
+        ks.push("security".bytes())
         vs.push(json.new_array(inout d, ss))
     }
     json.new_object(inout d, ks, vs)
@@ -956,7 +955,7 @@ fn pretty(d: json.Doc, id: u32) -> List[u8] {
 
 private fn indent(inout out: List[u8], n: usize) {
     out.push(10)
-    for k in 0..n { bytes.append(inout out, sys.lit("  ")) }
+    for k in 0..n { bytes.append(inout out, "  ".bytes()) }
 }
 
 private fn pretty_into(inout out: List[u8], d: json.Doc, id: u32, depth: usize) {
@@ -979,7 +978,7 @@ private fn pretty_into(inout out: List[u8], d: json.Doc, id: u32, depth: usize) 
             if i > 0 { out.push(44) }
             indent(inout out, depth + 1)
             bytes.append(inout out, json.write(d, json.key_at(d, id, i).unwrap()))
-            bytes.append(inout out, sys.lit(": "))
+            bytes.append(inout out, ": ".bytes())
             pretty_into(inout out, d, json.val_at(d, id, i).unwrap(), depth + 1)
         }
         indent(inout out, depth)

@@ -29,7 +29,7 @@ import http.metrics
 import openapi
 import todo
 
-fn lit(s: str) -> List[u8] { sys.lit(s) }
+fn lit(s: str) -> List[u8] { s.bytes() }
 
 const TOKEN: str = "test-token"
 

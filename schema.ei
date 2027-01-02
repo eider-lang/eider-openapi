@@ -19,7 +19,6 @@
 //! Validation collects every error (up to MAX_ERRORS) as `problem.FieldError`s with a JSON
 //! pointer, so a 400 can say everything that was wrong at once.
 
-import core.sys
 import std.bytes
 import std.validate
 import json
@@ -104,21 +103,21 @@ fn ref_to(name: List[u8], target: Schema) -> Schema {
 impl Schema {
     fn describe(self, text: str) -> Schema {
         let mut s = self.copy()
-        s.desc = sys.lit(text)
+        s.desc = text.bytes()
         s
     }
 
     /// An optional property.
     fn prop(self, name: str, p: Schema) -> Schema {
         let mut s = self.copy()
-        s.props.push(Prop(sys.lit(name), p))
+        s.props.push(Prop(name.bytes(), p))
         s
     }
 
     /// A required property.
     fn field(self, name: str, p: Schema) -> Schema {
         let mut s = self.prop(name, p)
-        s.required.push(sys.lit(name))
+        s.required.push(name.bytes())
         s
     }
 
@@ -132,7 +131,7 @@ impl Schema {
     /// One more allowed value of a string enum.
     fn allow(self, v: str) -> Schema {
         let mut s = self.copy()
-        s.choices.push(sys.lit(v))
+        s.choices.push(v.bytes())
         s
     }
 
@@ -176,14 +175,14 @@ impl Schema {
     /// A `format` annotation ("int64", "date-time", ...): documented, not validated.
     fn format(self, f: str) -> Schema {
         let mut s = self.copy()
-        s.format = sys.lit(f)
+        s.format = f.bytes()
         s
     }
 
     /// An example value (JSON text).
     fn example(self, json_text: str) -> Schema {
         let mut s = self.copy()
-        s.example = sys.lit(json_text)
+        s.example = json_text.bytes()
         s
     }
 
@@ -221,16 +220,16 @@ fn emit(inout d: json.Doc, s: Schema) -> u32 {
     let inner = emit_plain(inout d, s)
     if !s.nullable { return inner }
     let mut nk: List[List[u8]] = List.new()
-    nk.push(sys.lit("type"))
+    nk.push("type".bytes())
     let mut nv: List[u32] = List.new()
-    nv.push(json.new_string(inout d, sys.lit("null")))
+    nv.push(json.new_string(inout d, "null".bytes()))
     let null_node = json.new_object(inout d, nk, nv)
     let mut alts: List[u32] = List.new()
     alts.push(inner)
     alts.push(null_node)
     let any_of = json.new_array(inout d, alts)
     let mut ks: List[List[u8]] = List.new()
-    ks.push(sys.lit("anyOf"))
+    ks.push("anyOf".bytes())
     let mut vs: List[u32] = List.new()
     vs.push(any_of)
     json.new_object(inout d, ks, vs)
@@ -240,12 +239,12 @@ private fn emit_plain(inout d: json.Doc, s: Schema) -> u32 {
     let mut ks: List[List[u8]] = List.new()
     let mut vs: List[u32] = List.new()
     if s.kind == REF {
-        let mut r = sys.lit("#/components/schemas/")
+        let mut r = "#/components/schemas/".bytes()
         bytes.append(inout r, s.name)
-        ks.push(sys.lit("$ref"))
+        ks.push("$ref".bytes())
         vs.push(json.new_string(inout d, r))
         if s.desc.len() > 0 {
-            ks.push(sys.lit("description"))
+            ks.push("description".bytes())
             vs.push(json.new_string(inout d, s.desc))
         }
         return json.new_object(inout d, ks, vs)
@@ -253,24 +252,24 @@ private fn emit_plain(inout d: json.Doc, s: Schema) -> u32 {
     if s.kind == ONE_OF {
         let mut alts: List[u32] = List.new()
         for a in s.items { alts.push(emit(inout d, a)) }
-        ks.push(sys.lit("oneOf"))
+        ks.push("oneOf".bytes())
         vs.push(json.new_array(inout d, alts))
         if s.desc.len() > 0 {
-            ks.push(sys.lit("description"))
+            ks.push("description".bytes())
             vs.push(json.new_string(inout d, s.desc))
         }
         return json.new_object(inout d, ks, vs)
     }
     if s.kind != ANY {
-        ks.push(sys.lit("type"))
-        vs.push(json.new_string(inout d, sys.lit(type_name(s.kind))))
+        ks.push("type".bytes())
+        vs.push(json.new_string(inout d, type_name(s.kind).bytes()))
     }
     if s.desc.len() > 0 {
-        ks.push(sys.lit("description"))
+        ks.push("description".bytes())
         vs.push(json.new_string(inout d, s.desc))
     }
     if s.format.len() > 0 {
-        ks.push(sys.lit("format"))
+        ks.push("format".bytes())
         vs.push(json.new_string(inout d, s.format))
     }
     if s.kind == OBJECT {
@@ -281,54 +280,54 @@ private fn emit_plain(inout d: json.Doc, s: Schema) -> u32 {
             pv.push(emit(inout d, p.schema))
         }
         if pk.len() > 0 || s.extra.len() == 0 {
-            ks.push(sys.lit("properties"))
+            ks.push("properties".bytes())
             vs.push(json.new_object(inout d, pk, pv))
         }
         if s.required.len() > 0 {
             let mut rs: List[u32] = List.new()
             for r in s.required { rs.push(json.new_string(inout d, r)) }
-            ks.push(sys.lit("required"))
+            ks.push("required".bytes())
             vs.push(json.new_array(inout d, rs))
         }
         if s.extra.len() > 0 {
-            ks.push(sys.lit("additionalProperties"))
+            ks.push("additionalProperties".bytes())
             vs.push(emit(inout d, s.extra[0]))
         } else if s.closed {
-            ks.push(sys.lit("additionalProperties"))
+            ks.push("additionalProperties".bytes())
             vs.push(json.new_bool(inout d, false))
         }
     }
     if s.kind == ARRAY {
-        ks.push(sys.lit("items"))
+        ks.push("items".bytes())
         vs.push(emit(inout d, s.items[0]))
     }
     if s.choices.len() > 0 {
         let mut es: List[u32] = List.new()
         for c in s.choices { es.push(json.new_string(inout d, c)) }
-        ks.push(sys.lit("enum"))
+        ks.push("enum".bytes())
         vs.push(json.new_array(inout d, es))
     }
     let arr = s.kind == ARRAY
     let lo = if arr { "minItems" } else { "minLength" }
     let hi = if arr { "maxItems" } else { "maxLength" }
     if s.min_len >= 0 {
-        ks.push(sys.lit(lo))
+        ks.push(lo.bytes())
         vs.push(json.new_int(inout d, s.min_len))
     }
     if s.max_len >= 0 {
-        ks.push(sys.lit(hi))
+        ks.push(hi.bytes())
         vs.push(json.new_int(inout d, s.max_len))
     }
     match s.minimum {
         Some(n) => {
-            ks.push(sys.lit("minimum"))
+            ks.push("minimum".bytes())
             vs.push(json.new_int(inout d, n))
         }
         None => {}
     }
     match s.maximum {
         Some(n) => {
-            ks.push(sys.lit("maximum"))
+            ks.push("maximum".bytes())
             vs.push(json.new_int(inout d, n))
         }
         None => {}
@@ -336,7 +335,7 @@ private fn emit_plain(inout d: json.Doc, s: Schema) -> u32 {
     if s.example.len() > 0 {
         match json.parse(s.example) {
             Ok(ex) => {
-                ks.push(sys.lit("examples"))
+                ks.push("examples".bytes())
                 let mut one: List[u32] = List.new()
                 one.push(copy_node(inout d, ex, ex.root))
                 vs.push(json.new_array(inout d, one))
@@ -433,29 +432,29 @@ fn scalars(s: List[u8]) -> i64 {
 }
 
 private fn add(inout errs: List[problem.FieldError], path: List[List[u8]], detail: List[u8]) {
-    if errs.len() < MAX_ERRORS { errs.push(problem.FieldError(sys.lit("body"), problem.pointer(path), detail)) }
+    if errs.len() < MAX_ERRORS { errs.push(problem.FieldError("body".bytes(), problem.pointer(path), detail)) }
 }
 
 private fn msg(a: str, n: i64, b: str) -> List[u8] {
-    let mut m = sys.lit(a)
+    let mut m = a.bytes()
     bytes.append(inout m, bytes.from_i64(n))
-    bytes.append(inout m, sys.lit(b))
+    bytes.append(inout m, b.bytes())
     m
 }
 
 /// "must have at least 2 items" / "1 item".
 private fn count_msg(a: str, n: i64, what: str) -> List[u8] {
     let mut m = msg(a, n, " ")
-    bytes.append(inout m, sys.lit(what))
+    bytes.append(inout m, what.bytes())
     if n != 1 { m.push(115) }
     m
 }
 
 /// "one of \"a\", \"b\"".
 private fn choices_text(cs: List[List[u8]]) -> List[u8] {
-    let mut m = sys.lit("must be one of ")
+    let mut m = "must be one of ".bytes()
     for i in 0..cs.len() {
-        if i > 0 { bytes.append(inout m, sys.lit(", ")) }
+        if i > 0 { bytes.append(inout m, ", ".bytes()) }
         json.quote_into(inout m, cs[i])
     }
     m
@@ -475,7 +474,7 @@ private fn check_string(s: Schema, v: List[u8]) -> Option[List[u8]] {
         match validate.valid_named(s.format, v) {
             Some(ok) => {
                 if !ok {
-                    let mut m = sys.lit("must be ")
+                    let mut m = "must be ".bytes()
                     bytes.append(inout m, validate.describe_named(s.format))
                     return Some(m)
                 }
@@ -485,7 +484,7 @@ private fn check_string(s: Schema, v: List[u8]) -> Option[List[u8]] {
     }
     let n = scalars(v)
     if s.min_len >= 0 && n < s.min_len {
-        if s.min_len == 1 { return Some(sys.lit("must not be empty")) }
+        if s.min_len == 1 { return Some("must not be empty".bytes()) }
         return Some(count_msg("must have at least ", s.min_len, "character"))
     }
     if s.max_len >= 0 && n > s.max_len { return Some(count_msg("must have at most ", s.max_len, "character")) }
@@ -527,14 +526,14 @@ fn check(s: Schema, d: json.Doc, id: u32, path: List[List[u8]], inout errs: List
     let null_ok = if s.nullable { " or null" } else { "" }
     if s.kind == OBJECT {
         if k != json.OBJECT {
-            add(inout errs, path, bytes.concat(sys.lit("must be an object"), sys.lit(null_ok)))
+            add(inout errs, path, bytes.concat("must be an object".bytes(), null_ok.bytes()))
             return
         }
         for r in s.required {
             if json.get(d, id, r).is_none() {
                 let mut p = path.copy()
                 p.push(r)
-                add(inout errs, p, sys.lit("is required"))
+                add(inout errs, p, "is required".bytes())
             }
         }
         for i in 0..json.len(d, id) {
@@ -551,14 +550,14 @@ fn check(s: Schema, d: json.Doc, id: u32, path: List[List[u8]], inout errs: List
             if !known && s.extra.len() > 0 {
                 check(s.extra[0], d, json.val_at(d, id, i).unwrap(), p, inout errs)
             } else if !known && s.closed {
-                add(inout errs, p, sys.lit("is not allowed here"))
+                add(inout errs, p, "is not allowed here".bytes())
             }
         }
         return
     }
     if s.kind == ARRAY {
         if k != json.ARRAY {
-            add(inout errs, path, bytes.concat(sys.lit("must be an array"), sys.lit(null_ok)))
+            add(inout errs, path, bytes.concat("must be an array".bytes(), null_ok.bytes()))
             return
         }
         let n = json.len(d, id) as i64
@@ -579,7 +578,7 @@ fn check(s: Schema, d: json.Doc, id: u32, path: List[List[u8]], inout errs: List
                     None => {}
                 }
             }
-            None => add(inout errs, path, bytes.concat(sys.lit("must be a string"), sys.lit(null_ok)))
+            None => add(inout errs, path, bytes.concat("must be a string".bytes(), null_ok.bytes()))
         }
         return
     }
@@ -592,21 +591,21 @@ fn check(s: Schema, d: json.Doc, id: u32, path: List[List[u8]], inout errs: List
                 }
             }
             None => {
-                let mut why = sys.lit("must be an integer")
+                let mut why = "must be an integer".bytes()
                 if k == json.NUMBER {
                     let t = json.num_text(d, id).unwrap()
                     if bytes.find_byte(t, 46, 0).is_none() && bytes.find_byte(t, 101, 0).is_none() && bytes.find_byte(t, 69, 0).is_none() {
-                        why = sys.lit("is out of range (a 64-bit integer)")
+                        why = "is out of range (a 64-bit integer)".bytes()
                     }
                 }
-                bytes.append(inout why, sys.lit(null_ok))
+                bytes.append(inout why, null_ok.bytes())
                 add(inout errs, path, why)
             }
         }
         return
     }
     if s.kind == BOOLEAN {
-        if k != json.BOOL { add(inout errs, path, bytes.concat(sys.lit("must be true or false"), sys.lit(null_ok))) }
+        if k != json.BOOL { add(inout errs, path, bytes.concat("must be true or false".bytes(), null_ok.bytes())) }
     }
 }
 
@@ -633,7 +632,7 @@ private fn check_one_of(s: Schema, d: json.Doc, id: u32, path: List[List[u8]], i
         for e in best { if errs.len() < MAX_ERRORS { errs.push(e) } }
         return
     }
-    add(inout errs, path, sys.lit("does not match any of the allowed shapes"))
+    add(inout errs, path, "does not match any of the allowed shapes".bytes())
 }
 
 /// Whether every single-valued string enum property of object schema `t` (a discriminator)
@@ -693,12 +692,12 @@ fn check_text(s: Schema, v: List[u8]) -> Option[List[u8]] {
     if t.kind == INTEGER {
         return match parse_int(v) {
             Some(n) => check_int(t, n)
-            None => Some(sys.lit("must be an integer"))
+            None => Some("must be an integer".bytes())
         }
     }
     if t.kind == BOOLEAN {
-        if bytes.eq(v, sys.lit("true")) || bytes.eq(v, sys.lit("false")) { return None }
-        return Some(sys.lit("must be true or false"))
+        if bytes.eq(v, "true".bytes()) || bytes.eq(v, "false".bytes()) { return None }
+        return Some("must be true or false".bytes())
     }
     if t.kind == ANY { return None }
     panic("schema: a parameter must be a string, integer or boolean")
